@@ -1,0 +1,8 @@
+{
+  "appId": "com.dailyflow.app",
+  "appName": "Daily Flow",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

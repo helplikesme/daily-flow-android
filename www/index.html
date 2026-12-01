@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Flow — Offline Task Board, Calendar & Google Sync</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-elevated: #1e293b;
+      --bg-card: #263348;
+      --bg-hover: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --todo: #6366f1;
+      --progress: #f59e0b;
+      --done: #10b981;
+      --high: #ef4444;
+      --medium: #f59e0b;
+      --low: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      --radius: 12px;
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    /* Header */
+    header {
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .brand p { font-size: 12px; color: var(--text-muted); }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-success {
+      background: var(--done);
+      border-color: var(--done);
+      color: #fff;
+    }
+    .btn-danger {
+      background: transparent;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.12); }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--done);
+    }
+    .dot.offline { background: var(--medium); }
+    .dot.pending { background: var(--accent); }
+
+    /* Alert Banner */
+    .alert-banner {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.15), rgba(239, 68, 68, 0.15));
+      border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .alert-banner.hidden { display: none; }
+    .alert-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-overdue { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    body.light .badge-overdue { color: #b91c1c; }
+    .badge-today { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    body.light .badge-today { color: #b45309; }
+
+    /* Toolbar / Tabs */
+    .toolbar {
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tabs {
+      display: flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .input, select, textarea {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      padding: 0 24px 28px;
+    }
+
+    /* Stats strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+    .stat-value { font-size: 24px; font-weight: 800; margin-top: 4px; }
+
+    /* Kanban Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(280px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .board { grid-template-columns: 1fr; }
+    }
+
+    .column {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-height: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .column.drag-over {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .col-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .col-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .col-count {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .task-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      cursor: grab;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+      position: relative;
+    }
+    .task-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+      border-color: var(--accent);
+    }
+    .task-card.dragging { opacity: 0.45; }
+    .task-card.overdue { border-left: 4px solid var(--high); }
+    .task-card.due-today { border-left: 4px solid var(--medium); }
+
+    .task-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .prio {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .prio-High { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .prio-Medium { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .prio-Low { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    body.light .prio-High { color: #dc2626; }
+    body.light .prio-Medium { color: #d97706; }
+    body.light .prio-Low { color: #16a34a; }
+
+    .task-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .task-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+    .task-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .task-actions {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      justify-content: space-between;
+      align-items: center;
+    }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+
+    /* Calendar View */
+    .calendar-layout {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .calendar-layout { grid-template-columns: 1fr; }
+    }
+    .calendar-panel, .day-panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .cal-weekday {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 6px 0;
+    }
+    .cal-day {
+      min-height: 92px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.12s;
+    }
+    .cal-day:hover { border-color: var(--accent); }
+    .cal-day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .cal-day.selected { background: rgba(59, 130, 246, 0.14); border-color: var(--accent); }
+    .cal-day.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-day-num { font-size: 12px; font-weight: 700; }
+    .cal-chip {
+      font-size: 11px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(99, 102, 241, 0.25);
+      color: var(--text);
+    }
+    .cal-chip.done { text-decoration: line-through; opacity: 0.6; background: rgba(16, 185, 129, 0.2); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: none;
+      place-items: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .form-grid {
+      display: grid;
+      gap: 12px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    label { font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px; }
+    .form-grid input, .form-grid select, .form-grid textarea { width: 100%; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 120;
+    }
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      max-width: 340px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">DF</div>
+      <div>
+        <h1>Daily Flow Dashboard</h1>
+        <p>Offline-First To-Do Board • Calendar • Google Sheets &amp; Calendar Sync</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-pill" id="syncStatusPill" title="Connection & Sync Status">
+        <span class="dot" id="syncDot"></span>
+        <span id="syncText">Offline Ready</span>
+      </div>
+      <button class="btn" id="notifyBtn" title="Enable Desktop Notifications">🔔 Alerts</button>
+      <button class="btn btn-success" id="syncNowBtn" title="Sync with Google Sheets & Google Calendar">🔄 Sync Now</button>
+      <button class="btn" id="settingsBtn" title="Google Sync & Backup Settings">⚙️ Sync Setup</button>
+      <button class="btn" id="themeBtn" title="Toggle Light/Dark Theme">🌓</button>
+      <button class="btn btn-primary" id="newTaskBtn">+ Add Task</button>
+    </div>
+  </header>
+
+  <div class="alert-banner hidden" id="alertBanner">
+    <div class="alert-left">
+      <strong>⚠️ Pending Alerts:</strong>
+      <span id="alertSummary"></span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-sm" id="filterPendingBtn">Show Pending</button>
+      <button class="btn btn-sm" id="dismissAlertBtn">Dismiss</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button class="tab-btn active" data-view="board">📋 Trello Board</button>
+      <button class="tab-btn" data-view="calendar">📅 Calendar</button>
+    </div>
+
+    <div class="filters">
+      <input class="input" type="search" id="searchInput" placeholder="Search tasks..." />
+      <select id="priorityFilter">
+        <option value="ALL">All Priorities</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+        <option value="Low">Low</option>
+      </select>
+      <select id="dueFilter">
+        <option value="ALL">All Dates</option>
+        <option value="TODAY">Due Today</option>
+        <option value="OVERDUE">Overdue</option>
+        <option value="PENDING">All Pending</option>
+      </select>
+    </div>
+  </div>
+
+  <main>
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Total Tasks</div>
+        <div class="stat-value" id="statTotal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending (To Do + In Progress)</div>
+        <div class="stat-value" id="statPending" style="color: var(--progress);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Due Today</div>
+        <div class="stat-value" id="statToday" style="color: var(--accent);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Overdue</div>
+        <div class="stat-value" id="statOverdue" style="color: var(--high);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Completed</div>
+        <div class="stat-value" id="statDone" style="color: var(--done);">0</div>
+      </div>
+    </section>
+
+    <!-- Board View -->
+    <section id="boardView" class="board">
+      <div class="column" data-status="todo">
+        <div class="col-header">
+          <div class="col-title"><span class="col-dot" style="background: var(--todo);"></span> To Do (करना है)</div>
+          <span class="col-count" id="count-todo">0</span>
+        </div>
+        <div class="task-list" id="list-todo"></div>
+      </div>
+
+      <div class="column" data-status="inprogress">
+        <div class="col-header">
+          <div class="col-title"><span class="col-dot" style="background: var(--progress);"></span> In Progress (चल रहा है)</div>
+          <span class="col-count" id="count-inprogress">0</span>
+        </div>
+        <div class="task-list" id="list-inprogress"></div>
+      </div>
+
+      <div class="column" data-status="done">
+        <div class="col-header">
+          <div class="col-title"><span class="col-dot" style="background: var(--done);"></span> Done (पूरा हुआ)</div>
+          <span class="col-count" id="count-done">0</span>
+        </div>
+        <div class="task-list" id="list-done"></div>
+      </div>
+    </section>
+
+    <!-- Calendar View -->
+    <section id="calendarView" class="calendar-layout hidden">
+      <div class="calendar-panel">
+        <div class="cal-header">
+          <h2 id="calMonthLabel" style="font-size:17px;">Month Year</h2>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-sm" id="calPrevBtn">◀ Prev</button>
+            <button class="btn btn-sm" id="calTodayBtn">Today</button>
+            <button class="btn btn-sm" id="calNextBtn">Next ▶</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="day-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 id="selectedDayLabel" style="font-size:15px;">Selected Date</h3>
+          <button class="btn btn-primary btn-sm" id="addOnSelectedDateBtn">+ Add</button>
+        </div>
+        <div id="selectedDayTasks" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Task Modal -->
+  <div class="modal-backdrop" id="taskModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="taskModalTitle">New Task</h3>
+        <button class="btn btn-sm" onclick="closeModal('taskModal')">✕</button>
+      </div>
+      <form id="taskForm" class="form-grid">
+        <input type="hidden" id="taskId" />
+        <div>
+          <label for="taskTitle">Task Title *</label>
+          <input id="taskTitle" required placeholder="e.g., Client report भेजनी है" />
+        </div>
+        <div>
+          <label for="taskDesc">Notes / Details</label>
+          <textarea id="taskDesc" rows="3" placeholder="Optional details..."></textarea>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="taskStatus">Column</label>
+            <select id="taskStatus">
+              <option value="todo">To Do</option>
+              <option value="inprogress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskPriority">Priority</label>
+            <select id="taskPriority">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="taskDueDate">Due Date (for Calendar &amp; GCal)</label>
+            <input type="date" id="taskDueDate" />
+          </div>
+          <div>
+            <label for="taskDueTime">Reminder Time</label>
+            <input type="time" id="taskDueTime" />
+          </div>
+        </div>
+        <div>
+          <label for="taskTag">Category / Tag</label>
+          <input id="taskTag" placeholder="Work, Personal, Health..." />
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+          <button type="button" class="btn" onclick="closeModal('taskModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings & Sync Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Google Sheets &amp; Google Calendar Sync</h3>
+        <button class="btn btn-sm" onclick="closeModal('settingsModal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <p style="font-size:12px; color:var(--text-muted); line-height:1.5;">
+          Deploy <code>google-sync/Code.gs</code> as a Google Apps Script Web App inside your Google Sheet (see <code>SETUP_GUIDE.md</code>) and paste the Web App URL below. Everything works offline and syncs whenever you click <b>Sync Now</b>.
+        </p>
+        <div>
+          <label for="syncUrl">Google Apps Script Web App URL</label>
+          <input id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div>
+          <label for="syncToken">Secret Token (must match Code.gs)</label>
+          <input id="syncToken" placeholder="e.g., my-daily-secret-123" />
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="autoSync" style="width:auto;" />
+          <label for="autoSync" style="margin:0;">Auto-sync when online after changes</label>
+        </div>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="exportCsvBtn">⬇️ Export CSV (Sheets)</button>
+            <button type="button" class="btn btn-sm" id="exportIcsBtn">⬇️ Export .ICS (Calendar)</button>
+            <button type="button" class="btn btn-sm" id="exportJsonBtn">⬇️ Backup JSON</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="saveSettingsBtn">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    const STORAGE_KEY = 'daily_flow_tasks_v1';
+    const DELETED_KEY = 'daily_flow_deleted_v1';
+    const SETTINGS_KEY = 'daily_flow_settings_v1';
+    const NOTIFIED_KEY = 'daily_flow_notified_v1';
+
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let deletedIds = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"syncUrl":"","syncToken":"","autoSync":false,"theme":"dark"}');
+    let notifiedMap = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '{}');
+
+    let currentView = 'board';
+    let calCursor = new Date();
+    let selectedDate = toYMD(new Date());
+    let draggedTaskId = null;
+
+    // Seed sample tasks on first open
+    if (tasks.length === 0 && !localStorage.getItem('daily_flow_initialized')) {
+      const today = toYMD(new Date());
+      tasks = [
+        {
+          id: uid(),
+          title: 'Morning Plan & Top 3 Priorities',
+          desc: 'Review today\'s pending tasks and set time blocks.',
+          status: 'todo',
+          priority: 'High',
+          dueDate: today,
+          dueTime: '09:30',
+          tag: 'Daily',
+          updatedAt: new Date().toISOString(),
+          syncStatus: 'pending',
+          gcalEventId: ''
+        },
+        {
+          id: uid(),
+          title: 'Setup Google Sheets & Calendar Sync',
+          desc: 'Follow SETUP_GUIDE.md to connect Apps Script URL in Sync Setup.',
+          status: 'inprogress',
+          priority: 'Medium',
+          dueDate: today,
+          dueTime: '18:00',
+          tag: 'Setup',
+          updatedAt: new Date().toISOString(),
+          syncStatus: 'pending',
+          gcalEventId: ''
+        }
+      ];
+      localStorage.setItem('daily_flow_initialized', '1');
+      saveState();
+    }
+
+    function uid() {
+      return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function toYMD(d) {
+      const yr = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const dy = String(d.getDate()).padStart(2, '0');
+      return `${yr}-${mo}-${dy}`;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      updateSyncBadge();
+    }
+
+    function toast(msg) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle('light', settings.theme === 'light');
+    }
+
+    function isOverdue(task) {
+      if (!task.dueDate || task.status === 'done') return false;
+      const today = toYMD(new Date());
+      if (task.dueDate < today) return true;
+      if (task.dueDate === today && task.dueTime) {
+        const nowHM = new Date().toTimeString().slice(0, 5);
+        return task.dueTime < nowHM;
+      }
+      return false;
+    }
+
+    function isDueToday(task) {
+      return task.dueDate === toYMD(new Date()) && task.status !== 'done';
+    }
+
+    function getFilteredTasks() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const prio = document.getElementById('priorityFilter').value;
+      const due = document.getElementById('dueFilter').value;
+
+      return tasks.filter(t => {
+        if (q && !(t.title.toLowerCase().includes(q) || (t.desc || '').toLowerCase().includes(q) || (t.tag || '').toLowerCase().includes(q))) {
+          return false;
+        }
+        if (prio !== 'ALL' && t.priority !== prio) return false;
+        if (due === 'TODAY' && !isDueToday(t)) return false;
+        if (due === 'OVERDUE' && !isOverdue(t)) return false;
+        if (due === 'PENDING' && t.status === 'done') return false;
+        return true;
+      });
+    }
+
+    function renderStatsAndAlerts() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.status === 'done').length;
+      const pending = total - done;
+      const dueToday = tasks.filter(isDueToday).length;
+      const overdue = tasks.filter(isOverdue).length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPending').textContent = pending;
+      document.getElementById('statToday').textContent = dueToday;
+      document.getElementById('statOverdue').textContent = overdue;
+      document.getElementById('statDone').textContent = done;
+
+      const banner = document.getElementById('alertBanner');
+      if (overdue > 0 || dueToday > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('alertSummary').innerHTML = `
+          <span class="badge badge-overdue">${overdue} Overdue</span>
+          <span class="badge badge-today">${dueToday} Due Today</span>
+          <span>${pending} total pending tasks</span>
+        `;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderBoard() {
+      const filtered = getFilteredTasks();
+      const cols = { todo: [], inprogress: [], done: [] };
+      filtered.forEach(t => (cols[t.status] || cols.todo).push(t));
+
+      ['todo', 'inprogress', 'done'].forEach(status => {
+        const listEl = document.getElementById(`list-${status}`);
+        document.getElementById(`count-${status}`).textContent = cols[status].length;
+        listEl.innerHTML = '';
+
+        if (cols[status].length === 0) {
+          listEl.innerHTML = `<div style="text-align:center; color:var(--text-muted); font-size:12px; padding:24px 8px;">No tasks here</div>`;
+          return;
+        }
+
+        cols[status].forEach(t => {
+          const card = document.createElement('div');
+          const overdue = isOverdue(t);
+          const today = isDueToday(t);
+          card.className = `task-card ${overdue ? 'overdue' : today ? 'due-today' : ''}`;
+          card.draggable = true;
+          card.dataset.id = t.id;
+
+          card.addEventListener('dragstart', () => {
+            draggedTaskId = t.id;
+            card.classList.add('dragging');
+          });
+          card.addEventListener('dragend', () => {
+            draggedTaskId = null;
+            card.classList.remove('dragging');
+          });
+
+          const dueBadge = t.dueDate
+            ? `<span>📅 ${t.dueDate}${t.dueTime ? ' ' + t.dueTime : ''}${overdue ? ' (Overdue)' : today ? ' (Today)' : ''}</span>`
+            : '<span>No due date</span>';
+
+          const syncBadge = t.syncStatus === 'synced' ? '☁️ Synced' : '⏳ Local';
+
+          card.innerHTML = `
+            <div class="task-top">
+              <span class="prio prio-${t.priority}">${t.priority}</span>
+              <span style="font-size:11px; color:var(--text-muted);">${t.tag ? '#' + escapeHtml(t.tag) : ''}</span>
+            </div>
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            ${t.desc ? `<div class="task-desc">${escapeHtml(t.desc)}</div>` : ''}
+            <div class="task-meta">
+              ${dueBadge}
+              <span>${syncBadge}</span>
+            </div>
+            <div class="task-actions">
+              <div style="display:flex; gap:4px;">
+                ${status !== 'todo' ? `<button class="icon-btn" onclick="moveTask('${t.id}','${status === 'done' ? 'inprogress' : 'todo'}')">◀</button>` : ''}
+                ${status !== 'done' ? `<button class="icon-btn" onclick="moveTask('${t.id}','${status === 'todo' ? 'inprogress' : 'done'}')">▶</button>` : ''}
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button class="icon-btn" onclick="openEditTask('${t.id}')">Edit</button>
+                <button class="icon-btn" onclick="deleteTask('${t.id}')">Delete</button>
+              </div>
+            </div>
+          `;
+          listEl.appendChild(card);
+        });
+      });
+    }
+
+    function renderCalendar() {
+      const year = calCursor.getFullYear();
+      const month = calCursor.getMonth();
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      document.getElementById('calMonthLabel').textContent = `${monthNames[month]} ${year}`;
+
+      const grid = document.getElementById('calGrid');
+      grid.innerHTML = '';
+      ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => {
+        const w = document.createElement('div');
+        w.className = 'cal-weekday';
+        w.textContent = d;
+        grid.appendChild(w);
+      });
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayStr = toYMD(new Date());
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'cal-day empty';
+        grid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayTasks = tasks.filter(t => t.dueDate === dateStr);
+        const cell = document.createElement('div');
+        cell.className = `cal-day ${dateStr === todayStr ? 'today' : ''} ${dateStr === selectedDate ? 'selected' : ''}`;
+        cell.onclick = () => {
+          selectedDate = dateStr;
+          renderCalendar();
+          renderSelectedDay();
+        };
+
+        cell.innerHTML = `<div class="cal-day-num">${day}</div>`;
+        dayTasks.slice(0, 3).forEach(t => {
+          const chip = document.createElement('div');
+          chip.className = `cal-chip ${t.status === 'done' ? 'done' : ''}`;
+          chip.textContent = t.title;
+          chip.onclick = (e) => {
+            e.stopPropagation();
+            openEditTask(t.id);
+          };
+          cell.appendChild(chip);
+        });
+        if (dayTasks.length > 3) {
+          const more = document.createElement('div');
+          more.style.fontSize = '10px';
+          more.style.color = 'var(--text-muted)';
+          more.textContent = `+${dayTasks.length - 3} more`;
+          cell.appendChild(more);
+        }
+        grid.appendChild(cell);
+      }
+
+      renderSelectedDay();
+    }
+
+    function renderSelectedDay() {
+      document.getElementById('selectedDayLabel').textContent = `Tasks on ${selectedDate}`;
+      const container = document.getElementById('selectedDayTasks');
+      const dayTasks = tasks.filter(t => t.dueDate === selectedDate);
+      container.innerHTML = '';
+
+      if (dayTasks.length === 0) {
+        container.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">No tasks scheduled for this date.</p>`;
+        return;
+      }
+
+      dayTasks.forEach(t => {
+        const item = document.createElement('div');
+        item.className = 'task-card';
+        item.innerHTML = `
+          <div class="task-top">
+            <span class="prio prio-${t.priority}">${t.priority}</span>
+            <span style="font-size:11px; color:var(--text-muted);">${t.status.toUpperCase()}</span>
+          </div>
+          <div class="task-title">${escapeHtml(t.title)}</div>
+          <div class="task-meta">
+            <span>${t.dueTime || 'All day'}</span>
+            <button class="icon-btn" onclick="openEditTask('${t.id}')">Edit</button>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function renderAll() {
+      renderStatsAndAlerts();
+      renderBoard();
+      if (currentView === 'calendar') renderCalendar();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    // Drag & Drop columns
+    document.querySelectorAll('.column').forEach(col => {
+      col.addEventListener('dragover', e => {
+        e.preventDefault();
+        col.classList.add('drag-over');
+      });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', () => {
+        col.classList.remove('drag-over');
+        if (draggedTaskId) moveTask(draggedTaskId, col.dataset.status);
+      });
+    });
+
+    function moveTask(id, newStatus) {
+      const t = tasks.find(x => x.id === id);
+      if (!t || t.status === newStatus) return;
+      t.status = newStatus;
+      t.updatedAt = new Date().toISOString();
+      t.syncStatus = 'pending';
+      saveState();
+      renderAll();
+      maybeAutoSync();
+    }
+
+    function openNewTask(defaultDate = '') {
+      document.getElementById('taskModalTitle').textContent = 'New Task';
+      document.getElementById('taskForm').reset();
+      document.getElementById('taskId').value = '';
+      document.getElementById('taskDueDate').value = defaultDate || toYMD(new Date());
+      openModal('taskModal');
+    }
+
+    function openEditTask(id) {
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('taskModalTitle').textContent = 'Edit Task';
+      document.getElementById('taskId').value = t.id;
+      document.getElementById('taskTitle').value = t.title;
+      document.getElementById('taskDesc').value = t.desc || '';
+      document.getElementById('taskStatus').value = t.status;
+      document.getElementById('taskPriority').value = t.priority;
+      document.getElementById('taskDueDate').value = t.dueDate || '';
+      document.getElementById('taskDueTime').value = t.dueTime || '';
+      document.getElementById('taskTag').value = t.tag || '';
+      openModal('taskModal');
+    }
+
+    function deleteTask(id) {
+      if (!confirm('Delete this task?')) return;
+      const t = tasks.find(x => x.id === id);
+      if (t && t.gcalEventId) {
+        deletedIds.push({ id: t.id, gcalEventId: t.gcalEventId });
+      } else {
+        deletedIds.push({ id });
+      }
+      tasks = tasks.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      toast('Task deleted');
+      maybeAutoSync();
+    }
+
+    document.getElementById('taskForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('taskId').value;
+      const data = {
+        title: document.getElementById('taskTitle').value.trim(),
+        desc: document.getElementById('taskDesc').value.trim(),
+        status: document.getElementById('taskStatus').value,
+        priority: document.getElementById('taskPriority').value,
+        dueDate: document.getElementById('taskDueDate').value,
+        dueTime: document.getElementById('taskDueTime').value,
+        tag: document.getElementById('taskTag').value.trim(),
+        updatedAt: new Date().toISOString(),
+        syncStatus: 'pending'
+      };
+
+      if (!data.title) return;
+
+      if (id) {
+        const idx = tasks.findIndex(x => x.id === id);
+        if (idx !== -1) tasks[idx] = { ...tasks[idx], ...data };
+        toast('Task updated');
+      } else {
+        tasks.unshift({ id: uid(), gcalEventId: '', ...data });
+        toast('Task added');
+      }
+      saveState();
+      closeModal('taskModal');
+      renderAll();
+      maybeAutoSync();
+    });
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentView = btn.dataset.view;
+        document.getElementById('boardView').classList.toggle('hidden', currentView !== 'board');
+        document.getElementById('calendarView').classList.toggle('hidden', currentView !== 'calendar');
+        if (currentView === 'calendar') renderCalendar();
+      });
+    });
+
+    // Filters
+    ['searchInput', 'priorityFilter', 'dueFilter'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderBoard);
+    });
+
+    document.getElementById('filterPendingBtn').onclick = () => {
+      document.getElementById('dueFilter').value = 'PENDING';
+      renderBoard();
+    };
+    document.getElementById('dismissAlertBtn').onclick = () => {
+      document.getElementById('alertBanner').classList.add('hidden');
+    };
+
+    // Calendar controls
+    document.getElementById('calPrevBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); };
+    document.getElementById('calNextBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); };
+    document.getElementById('calTodayBtn').onclick = () => { calCursor = new Date(); selectedDate = toYMD(new Date()); renderCalendar(); };
+    document.getElementById('addOnSelectedDateBtn').onclick = () => openNewTask(selectedDate);
+
+    // Header actions
+    document.getElementById('newTaskBtn').onclick = () => openNewTask();
+    document.getElementById('themeBtn').onclick = () => {
+      settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    };
+
+    document.getElementById('settingsBtn').onclick = () => {
+      document.getElementById('syncUrl').value = settings.syncUrl || '';
+      document.getElementById('syncToken').value = settings.syncToken || '';
+      document.getElementById('autoSync').checked = !!settings.autoSync;
+      openModal('settingsModal');
+    };
+
+    document.getElementById('saveSettingsBtn').onclick = () => {
+      settings.syncUrl = document.getElementById('syncUrl').value.trim();
+      settings.syncToken = document.getElementById('syncToken').value.trim();
+      settings.autoSync = document.getElementById('autoSync').checked;
+      saveState();
+      closeModal('settingsModal');
+      toast('Sync settings saved');
+    };
+
+    // Notifications & Pending Reminders
+    document.getElementById('notifyBtn').onclick = async () => {
+      if (!('Notification' in window)) {
+        toast('Browser notifications not supported here.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      toast(perm === 'granted' ? 'Desktop alerts enabled!' : 'Permission denied for notifications.');
+      checkReminders(true);
+    };
+
+    function checkReminders(forceToast = false) {
+      const now = new Date();
+      const today = toYMD(now);
+      const nowHM = now.toTimeString().slice(0, 5);
+      let dueNow = [];
+
+      tasks.forEach(t => {
+        if (t.status === 'done' || !t.dueDate) return;
+        const isDue = (t.dueDate < today) || (t.dueDate === today && (!t.dueTime || t.dueTime <= nowHM));
+        if (isDue && !notifiedMap[t.id + '_' + today]) {
+          dueNow.push(t);
+          notifiedMap[t.id + '_' + today] = true;
+        }
+      });
+
+      if (dueNow.length > 0) {
+        localStorage.setItem(NOTIFIED_KEY, JSON.stringify(notifiedMap));
+        const msg = `${dueNow.length} pending task(s) need attention: ${dueNow[0].title}`;
+        toast('⏰ ' + msg);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Daily Flow Pending Alert', { body: msg });
+        }
+      } else if (forceToast) {
+        const pendingCount = tasks.filter(t => t.status !== 'done').length;
+        toast(`You have ${pendingCount} pending task(s).`);
+      }
+    }
+
+    // Google Apps Script 3-Way Sync (HTML <-> Sheets <-> Google Calendar)
+    function updateSyncBadge() {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncText');
+      const pending = tasks.filter(t => t.syncStatus !== 'synced').length + deletedIds.length;
+
+      if (!navigator.onLine) {
+        dot.className = 'dot offline';
+        txt.textContent = `Offline (${pending} queued)`;
+      } else if (!settings.syncUrl) {
+        dot.className = 'dot offline';
+        txt.textContent = 'Local Only (Setup Sync)';
+      } else if (pending > 0) {
+        dot.className = 'dot pending';
+        txt.textContent = `${pending} Pending Sync`;
+      } else {
+        dot.className = 'dot';
+        txt.textContent = 'Synced';
+      }
+    }
+
+    function maybeAutoSync() {
+      if (settings.autoSync && navigator.onLine && settings.syncUrl) {
+        syncWithGoogle(true);
+      }
+    }
+
+    async function syncWithGoogle(silent = false) {
+      if (!settings.syncUrl) {
+        if (!silent) openModal('settingsModal');
+        toast('Please set your Google Apps Script Web App URL first.');
+        return;
+      }
+      if (!navigator.onLine) {
+        toast('You are offline. Changes are saved locally and will sync later.');
+        return;
+      }
+
+      const btn = document.getElementById('syncNowBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ Syncing...';
+
+      try {
+        const res = await fetch(settings.syncUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            token: settings.syncToken || '',
+            tasks,
+            deletedIds
+          })
+        });
+
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Sync failed');
+
+        if (Array.isArray(data.tasks)) {
+          tasks = data.tasks.map(t => ({ ...t, syncStatus: 'synced' }));
+        } else {
+          tasks = tasks.map(t => ({ ...t, syncStatus: 'synced' }));
+        }
+        deletedIds = [];
+        saveState();
+        renderAll();
+        toast('✅ Synced with Google Sheets & Google Calendar!');
+      } catch (err) {
+        console.error(err);
+        toast('❌ Sync error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 Sync Now';
+      }
+    }
+
+    document.getElementById('syncNowBtn').onclick = () => syncWithGoogle(false);
+    window.addEventListener('online', () => { updateSyncBadge(); maybeAutoSync(); });
+    window.addEventListener('offline', updateSyncBadge);
+
+    // Offline Exports (CSV for Google Sheets, ICS for Google Calendar, JSON backup)
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    document.getElementById('exportCsvBtn').onclick = () => {
+      const header = ['ID','Title','Description','Status','Priority','DueDate','DueTime','Tag','UpdatedAt'];
+      const rows = tasks.map(t => header.map(h => {
+        const key = h[0].toLowerCase() + h.slice(1);
+        return `"${String(t[key] || '').replace(/"/g, '""')}"`;
+      }).join(','));
+      downloadFile('daily-tasks.csv', [header.join(','), ...rows].join('\n'), 'text/csv');
+    };
+
+    document.getElementById('exportIcsBtn').onclick = () => {
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DailyFlow//EN'];
+      tasks.filter(t => t.dueDate).forEach(t => {
+        const dt = t.dueDate.replace(/-/g, '') + 'T' + (t.dueTime ? t.dueTime.replace(':', '') + '00' : '090000');
+        lines.push('BEGIN:VEVENT', `UID:${t.id}@dailyflow`, `DTSTART:${dt}`, `SUMMARY:[${t.status.toUpperCase()}] ${t.title}`, `DESCRIPTION:${(t.desc || '').replace(/\n/g, '\\n')}`, 'END:VEVENT');
+      });
+      lines.push('END:VCALENDAR');
+      downloadFile('daily-tasks.ics', lines.join('\r\n'), 'text/calendar');
+    };
+
+    document.getElementById('exportJsonBtn').onclick = () => {
+      downloadFile('daily-flow-backup.json', JSON.stringify({ tasks, settings }, null, 2), 'application/json');
+    };
+
+    // Keyboard shortcut: N to add task, Esc to close modals
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeModal('taskModal');
+        closeModal('settingsModal');
+      } else if (e.key.toLowerCase() === 'n' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        openNewTask();
+      }
+    });
+
+    // Init
+    applyTheme();
+    updateSyncBadge();
+    renderAll();
+    setInterval(() => checkReminders(false), 60000);
+  </script>
+</body>
+</html>
