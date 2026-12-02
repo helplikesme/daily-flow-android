@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self';" />
   <title>Daily Flow Pro</title>
   <script src="qrcode.js"></script>
+  <script src="app-core.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -349,6 +351,17 @@
         </div>
 
         <div class="drag-hint">💡 Hold <b>⋮⋮</b> to drag onto a tab above, or swipe card left/right</div>
+        <div id="welcomeGuide" class="team-card hidden" style="margin-bottom:10px; border-color:var(--accent);">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>👋 Welcome to Daily Flow Pro!</strong>
+            <button type="button" class="mini-btn" id="dismissWelcomeBtn">Got it</button>
+          </div>
+          <p style="font-size:12px; color:var(--muted); line-height:1.4;">
+            • <b>+</b> से टास्क जोड़ें या <b>🎤</b> से बोलकर लिखें<br/>
+            • <b>☰ Menu</b> में Team Sync, QR Join और WhatsApp रिपोर्ट है<br/>
+            • पूरा डेटा बिना इंटरनेट भी सुरक्षित रहता है
+          </p>
+        </div>
         <div class="task-list" id="boardTaskList"></div>
       </section>
 
@@ -441,10 +454,16 @@
     <button class="drawer-item" id="drawerShareQr">🔗 Share Setup QR (Manager)</button>
     <div class="drawer-sep"></div>
     <button class="drawer-item" id="drawerNotify">🔔 Enable Offline Notifications</button>
+    <button class="drawer-item" id="drawerBiometric">🔓 Biometric Lock: OFF</button>
+    <button class="drawer-item" id="drawerScreenSecure">🛡️ Screen Privacy Lock: OFF</button>
     <button class="drawer-item" id="drawerTheme">🌓 Switch Dark / Light Theme</button>
+    <button class="drawer-item" id="drawerHealthCheck">🛡️ App Security &amp; Health Check</button>
+    <div class="drawer-sep"></div>
     <button class="drawer-item" id="exportCsvBtn">⬇️ Export CSV</button>
     <button class="drawer-item" id="exportIcsBtn">⬇️ Export .ICS</button>
     <button class="drawer-item" id="exportJsonBtn">⬇️ Backup JSON</button>
+    <button class="drawer-item" id="importJsonBtn">⬆️ Restore JSON Backup</button>
+    <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
   </aside>
 
   <!-- Add / Edit Task Sheet -->
@@ -456,7 +475,7 @@
         <div style="display:flex; gap:6px; align-items:center;">
           <button type="button" class="mini-btn" id="voiceLangBtn" title="Switch Voice Language">EN/हिं: EN</button>
           <button type="button" class="mini-btn" id="modalMicBtn">🎤 Speak</button>
-          <button class="mini-btn" onclick="closeSheet('taskModal')">✕</button>
+          <button type="button" class="mini-btn" data-close-sheet="taskModal">✕</button>
         </div>
       </div>
       <form id="taskForm" class="form-grid">
@@ -525,7 +544,7 @@
         <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px;">
           <button type="button" class="btn btn-danger hidden" id="deleteFromModalBtn">Delete</button>
           <div style="display:flex; gap:8px; margin-left:auto;">
-            <button type="button" class="btn" onclick="closeSheet('taskModal')">Cancel</button>
+            <button type="button" class="btn" data-close-sheet="taskModal">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
           </div>
         </div>
@@ -539,7 +558,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head">
         <h3>✅ Mark Task Done</h3>
-        <button class="mini-btn" onclick="closeSheet('completeModal')">✕</button>
+        <button type="button" class="mini-btn" data-close-sheet="completeModal">✕</button>
       </div>
       <div class="form-grid">
         <input type="hidden" id="completeTaskId" />
@@ -562,7 +581,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head">
         <h3>Employee &amp; Google Sync Setup</h3>
-        <button class="mini-btn" onclick="closeSheet('settingsModal')">✕</button>
+        <button type="button" class="mini-btn" data-close-sheet="settingsModal">✕</button>
       </div>
       <div class="form-grid">
         <div class="form-row">
@@ -578,13 +597,23 @@
             </select>
           </div>
         </div>
+        <div id="managerPinRow">
+          <label for="managerPinInput">Manager PIN / Admin Key (for All-Team access)</label>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="managerPinInput" type="password" placeholder="e.g., admin-1234" style="flex:1;" />
+            <button type="button" class="mini-btn" id="togglePinBtn" aria-label="Show or hide PIN">👁️</button>
+          </div>
+        </div>
         <div>
-          <label for="syncUrl">Google Apps Script Web App URL</label>
-          <input id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+          <label for="syncUrl">Google Apps Script Web App URL (HTTPS only)</label>
+          <input id="syncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <div>
           <label for="syncToken">Secret Token</label>
-          <input id="syncToken" placeholder="my-daily-secret-123" />
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input id="syncToken" type="password" placeholder="my-daily-secret-123" style="flex:1;" />
+            <button type="button" class="mini-btn" id="toggleTokenBtn" aria-label="Show or hide token">👁️</button>
+          </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <input type="checkbox" id="autoSync" style="width:auto;" />
@@ -593,7 +622,7 @@
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:4px;">
           <button type="button" class="btn" id="openJoinFromSettingsBtn">📷 Scan / Paste QR</button>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn" onclick="closeSheet('settingsModal')">Cancel</button>
+            <button type="button" class="btn" data-close-sheet="settingsModal">Cancel</button>
             <button type="button" class="btn btn-primary" id="saveSettingsBtn">Save</button>
           </div>
         </div>
@@ -607,7 +636,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-head">
         <h3>🔗 Share Team Sync QR</h3>
-        <button class="mini-btn" onclick="closeSheet('shareQrModal')">✕</button>
+        <button type="button" class="mini-btn" data-close-sheet="shareQrModal">✕</button>
       </div>
       <div class="form-grid" style="text-align:center;">
         <p style="font-size:12px; color:var(--muted);">
@@ -640,896 +669,14 @@
     </div>
   </div>
 
-  <script>
-    const STORAGE_KEY = 'daily_flow_tasks_v1';
-    const DELETED_KEY = 'daily_flow_deleted_v1';
-    const SETTINGS_KEY = 'daily_flow_settings_v1';
-
-    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    let deletedIds = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
-    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"syncUrl":"","syncToken":"","autoSync":false,"theme":"dark","employeeName":"","role":"manager"}');
-    if (!settings.role) settings.role = 'manager';
-
-    let activeTab = 'board';
-    let activeCol = 'todo';
-    let activeFilter = 'ALL';
-    let calCursor = new Date();
-    let selectedDate = toYMD(new Date());
-    let voiceLang = 'en-IN';
-    let qrStream = null;
-    let qrTimer = null;
-
-    if (tasks.length === 0 && !localStorage.getItem('daily_flow_initialized')) {
-      const today = toYMD(new Date());
-      tasks = [
-        { id: uid(), title: 'Morning Standup & Top 3 Priorities', desc: 'Hold ⋮⋮ to drag me to Doing or Done!', status: 'todo', priority: 'High', dueDate: today, dueTime: '09:30', tag: 'Daily', repeat: 'daily', employee: settings.employeeName || 'Owner', assignedTo: '', completedAt: '', completionNote: '', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' },
-        { id: uid(), title: 'Setup Employee Name & Google Sync', desc: 'Open ☰ Menu → Employee & Sync Setup', status: 'inprogress', priority: 'Medium', dueDate: today, dueTime: '18:00', tag: 'Setup', repeat: 'none', employee: settings.employeeName || 'Owner', assignedTo: '', completedAt: '', completionNote: '', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' }
-      ];
-      localStorage.setItem('daily_flow_initialized', '1');
-      saveState();
-    }
-
-    function uid() { return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
-    function toYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-    function nowStamp() { const d = new Date(); return `${toYMD(d)} ${d.toTimeString().slice(0,5)}`; }
-    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-    function hashInt(str) {
-      let h = 0;
-      for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
-      return Math.abs(h) % 2147483000 || 1;
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-      localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      updateSyncBadge();
-      updateDrawerProfile();
-    }
-
-    function toast(msg) {
-      document.querySelectorAll('.toast').forEach(e => e.remove());
-      const el = document.createElement('div');
-      el.className = 'toast';
-      el.textContent = msg;
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 3000);
-    }
-
-    function updateDrawerProfile() {
-      document.getElementById('drawerUserLabel').textContent = settings.employeeName || 'Daily Flow';
-      document.getElementById('drawerRoleLabel').textContent = settings.role === 'manager' ? 'Manager Mode (All Team)' : 'Employee Mode';
-    }
-
-    function isOverdue(t) {
-      if (!t.dueDate || t.status === 'done') return false;
-      const today = toYMD(new Date());
-      if (t.dueDate < today) return true;
-      if (t.dueDate === today && t.dueTime) return t.dueTime < new Date().toTimeString().slice(0, 5);
-      return false;
-    }
-    function isDueToday(t) { return t.dueDate === toYMD(new Date()) && t.status !== 'done'; }
-    function isArchivedDone(t) {
-      if (t.status !== 'done') return false;
-      const doneDay = t.completedDate || (t.completedAt ? t.completedAt.slice(0, 10) : '') || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
-      return Boolean(doneDay && doneDay < toYMD(new Date()));
-    }
-
-    // Feature 8: Recurring / Daily Repeat Tasks Rollover
-    function processRecurringTasks() {
-      const today = toYMD(new Date());
-      const dayOfWeek = new Date().getDay(); // 0=Sun, 6=Sat
-      let changed = false;
-
-      tasks.forEach(t => {
-        if (!t.repeat || t.repeat === 'none') return;
-        if (t.status !== 'done') return;
-        const doneDay = t.completedDate || (t.completedAt ? t.completedAt.slice(0, 10) : '') || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
-        if (!doneDay || doneDay >= today) return;
-        if (t.repeatSpawnedDate === today) return;
-
-        let shouldSpawn = false;
-        if (t.repeat === 'daily') shouldSpawn = true;
-        else if (t.repeat === 'weekdays' && dayOfWeek >= 1 && dayOfWeek <= 5) shouldSpawn = true;
-        else if (t.repeat === 'weekly') {
-          const diffDays = Math.round((new Date(today) - new Date(doneDay)) / 86400000);
-          if (diffDays >= 7) shouldSpawn = true;
-        }
-
-        if (shouldSpawn) {
-          t.repeatSpawnedDate = today;
-          const clone = {
-            ...t,
-            id: uid(),
-            status: 'todo',
-            dueDate: today,
-            completedAt: '',
-            completedDate: '',
-            completionNote: '',
-            repeatSpawnedDate: '',
-            gcalEventId: '',
-            updatedAt: new Date().toISOString(),
-            syncStatus: 'pending'
-          };
-          tasks.unshift(clone);
-          scheduleTaskNotification(clone);
-          changed = true;
-        }
-      });
-
-      if (changed) saveState();
-    }
-
-    // Feature 7: Native Offline Local Notifications (@capacitor/local-notifications)
-    async function requestNativeNotifyPermission() {
-      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-      if (LN) {
-        try {
-          const perm = await LN.requestPermissions();
-          if (LN.createChannel) {
-            await LN.createChannel({ id: 'daily_flow_reminders', name: 'Task Reminders', importance: 4, sound: 'default' });
-          }
-          toast(perm.display === 'granted' ? 'Native offline alerts enabled!' : 'Notification permission denied');
-          return perm.display === 'granted';
-        } catch (e) { toast('Notification setup error'); }
-      } else if ('Notification' in window) {
-        const p = await Notification.requestPermission();
-        toast(p === 'granted' ? 'Browser alerts enabled!' : 'Notifications blocked');
-        return p === 'granted';
-      }
-      return false;
-    }
-
-    async function scheduleTaskNotification(task) {
-      if (!task.dueDate || !task.dueTime || task.status === 'done') return;
-      const fireAt = new Date(`${task.dueDate}T${task.dueTime}:00`);
-      if (isNaN(fireAt.getTime()) || fireAt.getTime() <= Date.now()) return;
-
-      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-      if (LN) {
-        try {
-          await LN.schedule({
-            notifications: [{
-              id: hashInt(task.id),
-              title: `⏰ ${task.title}`,
-              body: task.desc || `Priority: ${task.priority}`,
-              schedule: { at: fireAt, allowWhileIdle: true },
-              channelId: 'daily_flow_reminders'
-            }]
-          });
-        } catch (e) { console.warn('LocalNotification schedule failed', e); }
-      }
-    }
-
-    async function cancelTaskNotification(taskId) {
-      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-      if (LN) {
-        try { await LN.cancel({ notifications: [{ id: hashInt(taskId) }] }); } catch (e) {}
-      }
-    }
-
-    function renderStats() {
-      const done = tasks.filter(t => t.status === 'done').length;
-      const pending = tasks.length - done;
-      const today = tasks.filter(isDueToday).length;
-      const overdue = tasks.filter(isOverdue).length;
-
-      document.getElementById('statPending').textContent = pending;
-      document.getElementById('statDone').textContent = done;
-      document.getElementById('statToday').textContent = today;
-      document.getElementById('statOverdue').textContent = overdue;
-
-      const alertCount = today + overdue;
-      const badge = document.getElementById('alertNavBadge');
-      badge.textContent = alertCount;
-      badge.classList.toggle('hidden', alertCount === 0);
-    }
-
-    function renderBoard() {
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const myName = (settings.employeeName || '').trim().toLowerCase();
-      const counts = { todo: 0, inprogress: 0, done: 0 };
-      tasks.forEach(t => {
-        if (t.status === 'done' && isArchivedDone(t)) return;
-        if (counts[t.status] !== undefined) counts[t.status]++;
-      });
-      document.getElementById('count-todo').textContent = counts.todo;
-      document.getElementById('count-inprogress').textContent = counts.inprogress;
-      document.getElementById('count-done').textContent = counts.done;
-
-      const list = tasks.filter(t => {
-        if (t.status !== activeCol) return false;
-        if (t.status === 'done' && isArchivedDone(t)) return false;
-        if (q && !(t.title.toLowerCase().includes(q) || (t.desc||'').toLowerCase().includes(q) || (t.tag||'').toLowerCase().includes(q) || (t.employee||'').toLowerCase().includes(q) || (t.assignedTo||'').toLowerCase().includes(q))) return false;
-        if (activeFilter === 'TODAY' && !isDueToday(t)) return false;
-        if (activeFilter === 'OVERDUE' && !isOverdue(t)) return false;
-        if (activeFilter === 'HIGH' && t.priority !== 'High') return false;
-        if (activeFilter === 'MINE' && myName && !(String(t.assignedTo||'').toLowerCase() === myName || String(t.employee||'').toLowerCase() === myName)) return false;
-        return true;
-      });
-
-      const container = document.getElementById('boardTaskList');
-      container.innerHTML = '';
-      if (list.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No tasks here. Tap <b>+</b> or <b>🎤</b> to add one!</div>`;
-        return;
-      }
-      list.forEach(t => container.appendChild(createTaskCard(t)));
-    }
-
-    function createTaskCard(t) {
-      const card = document.createElement('div');
-      const overdue = isOverdue(t);
-      const today = isDueToday(t);
-      card.className = `task-card ${overdue ? 'overdue' : today ? 'due-today' : ''}`;
-      card.dataset.id = t.id;
-
-      const nextCol = t.status === 'todo' ? 'inprogress' : t.status === 'inprogress' ? 'done' : null;
-      const prevCol = t.status === 'done' ? 'inprogress' : t.status === 'inprogress' ? 'todo' : null;
-
-      const assignBadge = t.assignedTo ? `<span class="pill-tag">📌 ${escapeHtml(t.assignedTo)}</span>` : (t.employee ? `<span class="pill-tag">👤 ${escapeHtml(t.employee)}</span>` : '');
-      const repeatBadge = t.repeat && t.repeat !== 'none' ? `<span class="pill-tag">🔁 ${t.repeat}</span>` : '';
-
-      card.innerHTML = `
-        <div class="card-row">
-          <div class="drag-handle" title="Drag to column tab">⋮⋮</div>
-          <div class="card-body">
-            <div class="card-top">
-              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-                <span class="prio prio-${t.priority}">${t.priority}</span>
-                ${assignBadge}
-                ${repeatBadge}
-              </div>
-              <span style="font-size:11px; color:var(--muted);">${t.tag ? '#' + escapeHtml(t.tag) : ''} ${t.syncStatus === 'synced' ? '☁️' : '⏳'}</span>
-            </div>
-            <div class="card-title">${escapeHtml(t.title)}</div>
-            ${t.desc ? `<div class="card-desc">${escapeHtml(t.desc)}</div>` : ''}
-            ${t.completionNote ? `<div class="card-note">✓ ${escapeHtml(t.completionNote)}${t.completedAt ? ' (' + t.completedAt + ')' : ''}</div>` : ''}
-            <div class="card-footer">
-              <span>${t.dueDate ? `📅 ${t.dueDate}${t.dueTime ? ' ' + t.dueTime : ''}` : 'No date'}</span>
-              <div class="mini-actions">
-                ${prevCol ? `<button class="mini-btn" onclick="moveTask('${t.id}','${prevCol}')">◀</button>` : ''}
-                ${nextCol ? `<button class="mini-btn" onclick="moveTask('${t.id}','${nextCol}')">${nextCol === 'done' ? '✓ Done' : '▶ Doing'}</button>` : ''}
-                <button class="mini-btn" onclick="openEditTask('${t.id}')">Edit</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
-      attachTouchDragAndSwipe(card, t);
-      return card;
-    }
-
-    function attachTouchDragAndSwipe(card, task) {
-      const handle = card.querySelector('.drag-handle');
-      let ghost = null, startX = 0, startY = 0, dragging = false;
-
-      handle.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        dragging = true;
-        handle.setPointerCapture(e.pointerId);
-        const rect = card.getBoundingClientRect();
-        ghost = card.cloneNode(true);
-        ghost.classList.add('dragging-ghost');
-        ghost.style.left = rect.left + 'px';
-        ghost.style.top = (e.clientY - 30) + 'px';
-        document.body.appendChild(ghost);
-        card.style.opacity = '0.35';
-      });
-
-      handle.addEventListener('pointermove', e => {
-        if (!dragging || !ghost) return;
-        ghost.style.top = (e.clientY - 30) + 'px';
-        ghost.style.left = Math.max(8, e.clientX - ghost.offsetWidth / 2) + 'px';
-        document.querySelectorAll('.col-tab').forEach(tab => {
-          const r = tab.getBoundingClientRect();
-          const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-          tab.classList.toggle('drop-hover', over);
-        });
-      });
-
-      const endDrag = () => {
-        if (!dragging) return;
-        dragging = false;
-        card.style.opacity = '1';
-        let targetCol = null;
-        document.querySelectorAll('.col-tab').forEach(tab => {
-          if (tab.classList.contains('drop-hover')) targetCol = tab.dataset.col;
-          tab.classList.remove('drop-hover');
-        });
-        if (ghost) { ghost.remove(); ghost = null; }
-        if (targetCol && targetCol !== task.status) moveTask(task.id, targetCol);
-      };
-      handle.addEventListener('pointerup', endDrag);
-      handle.addEventListener('pointercancel', endDrag);
-
-      card.addEventListener('touchstart', e => {
-        if (e.target.closest('.drag-handle') || e.target.closest('button')) return;
-        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
-      }, { passive: true });
-
-      card.addEventListener('touchmove', e => {
-        if (!startX) return;
-        const dx = e.touches[0].clientX - startX;
-        const dy = e.touches[0].clientY - startY;
-        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 18) {
-          card.style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px)`;
-        }
-      }, { passive: true });
-
-      card.addEventListener('touchend', e => {
-        if (!startX) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        card.style.transform = '';
-        startX = 0; startY = 0;
-        if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx > 0) {
-            const next = task.status === 'todo' ? 'inprogress' : task.status === 'inprogress' ? 'done' : null;
-            if (next) moveTask(task.id, next);
-          } else {
-            const prev = task.status === 'done' ? 'inprogress' : task.status === 'inprogress' ? 'todo' : null;
-            if (prev) moveTask(task.id, prev);
-          }
-        }
-      });
-    }
-
-    function renderCalendar() {
-      const y = calCursor.getFullYear(), m = calCursor.getMonth();
-      const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-      document.getElementById('calMonthLabel').textContent = `${months[m]} ${y}`;
-
-      const grid = document.getElementById('calGrid');
-      grid.innerHTML = '';
-      ['S','M','T','W','T','F','S'].forEach(w => {
-        const d = document.createElement('div'); d.className = 'cal-w'; d.textContent = w; grid.appendChild(d);
-      });
-
-      const first = new Date(y, m, 1).getDay();
-      const days = new Date(y, m + 1, 0).getDate();
-      const todayStr = toYMD(new Date());
-
-      for (let i = 0; i < first; i++) {
-        const empty = document.createElement('div'); empty.className = 'cal-d empty'; grid.appendChild(empty);
-      }
-
-      for (let day = 1; day <= days; day++) {
-        const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-        const dayTasks = tasks.filter(t => t.dueDate === dateStr);
-        const cell = document.createElement('div');
-        cell.className = `cal-d ${dateStr === todayStr ? 'today' : ''} ${dateStr === selectedDate ? 'selected' : ''}`;
-        cell.onclick = () => { selectedDate = dateStr; renderCalendar(); };
-        const dotsHtml = dayTasks.slice(0, 3).map(t => `<span class="cal-dot ${t.status === 'done' ? 'done' : t.priority === 'High' ? 'high' : ''}"></span>`).join('');
-        cell.innerHTML = `<span>${day}</span><div class="cal-dots">${dotsHtml}</div>`;
-        grid.appendChild(cell);
-      }
-
-      document.getElementById('selectedDayLabel').textContent = `Agenda • ${selectedDate}`;
-      const agenda = document.getElementById('selectedDayTasks');
-      const dayTasks = tasks.filter(t => t.dueDate === selectedDate);
-      agenda.innerHTML = dayTasks.length ? '' : `<div style="text-align:center; padding:24px; color:var(--muted); font-size:13px;">No tasks on ${selectedDate}</div>`;
-      dayTasks.forEach(t => agenda.appendChild(createTaskCard(t)));
-    }
-
-    function renderAlerts() {
-      const urgent = tasks.filter(t => isOverdue(t) || isDueToday(t));
-      const box = document.getElementById('alertsList');
-      box.innerHTML = urgent.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">🎉 All caught up!</div>`;
-      urgent.forEach(t => box.appendChild(createTaskCard(t)));
-    }
-
-    function renderHistory() {
-      const archived = tasks.filter(isArchivedDone);
-      const box = document.getElementById('historyList');
-      box.innerHTML = archived.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No archived tasks yet.</div>`;
-      archived.forEach(t => box.appendChild(createTaskCard(t)));
-    }
-
-    // Feature 5: Manager Team Summary Report View
-    function renderTeamReport() {
-      const today = toYMD(new Date());
-      const stats = {};
-      tasks.forEach(t => {
-        const person = String(t.assignedTo || t.employee || 'Unassigned').trim() || 'Unassigned';
-        if (!stats[person]) stats[person] = { total: 0, pending: 0, doneToday: 0, overdue: 0 };
-        stats[person].total++;
-        if (t.status === 'done') {
-          if ((t.completedDate || String(t.completedAt||'').slice(0,10) || String(t.updatedAt||'').slice(0,10)) === today) {
-            stats[person].doneToday++;
-          }
-        } else {
-          stats[person].pending++;
-          if (isOverdue(t)) stats[person].overdue++;
-        }
-      });
-
-      const box = document.getElementById('teamList');
-      const names = Object.keys(stats).sort();
-      box.innerHTML = names.length ? '' : `<div style="text-align:center; padding:36px; color:var(--muted);">No team data yet.</div>`;
-      names.forEach(name => {
-        const s = stats[name];
-        const card = document.createElement('div');
-        card.className = 'team-card';
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>👤 ${escapeHtml(name)}</strong>
-            <span style="font-size:11px; color:var(--muted);">${s.total} total tasks</span>
-          </div>
-          <div class="team-grid">
-            <div class="team-metric"><small>Pending</small><strong style="color:var(--progress);">${s.pending}</strong></div>
-            <div class="team-metric"><small>Done Today</small><strong style="color:var(--done);">${s.doneToday}</strong></div>
-            <div class="team-metric"><small>Overdue</small><strong style="color:var(--high);">${s.overdue}</strong></div>
-            <div class="team-metric"><small>Total</small><strong>${s.total}</strong></div>
-          </div>
-        `;
-        box.appendChild(card);
-      });
-    }
-
-    function renderAll() {
-      renderStats();
-      if (activeTab === 'board') renderBoard();
-      if (activeTab === 'calendar') renderCalendar();
-      if (activeTab === 'alerts') renderAlerts();
-      if (activeTab === 'history') renderHistory();
-      if (activeTab === 'team') renderTeamReport();
-    }
-
-    // Feature 4: Completion Note & Timestamp when marking Done
-    function moveTask(id, status) {
-      const t = tasks.find(x => x.id === id);
-      if (!t || t.status === status) return;
-      if (status === 'done') {
-        document.getElementById('completeTaskId').value = t.id;
-        document.getElementById('completeTaskLabel').textContent = t.title;
-        document.getElementById('completeNoteInput').value = t.completionNote || '';
-        openSheet('completeModal');
-        return;
-      }
-      t.status = status;
-      t.completedDate = '';
-      t.completedAt = '';
-      t.updatedAt = new Date().toISOString();
-      t.syncStatus = 'pending';
-      scheduleTaskNotification(t);
-      saveState();
-      renderAll();
-      toast(`Moved to ${status === 'inprogress' ? 'Doing' : 'To Do'}`);
-      maybeAutoSync();
-    }
-
-    function finalizeDone(withNote) {
-      const id = document.getElementById('completeTaskId').value;
-      const t = tasks.find(x => x.id === id);
-      if (!t) return;
-      t.status = 'done';
-      t.completedDate = toYMD(new Date());
-      t.completedAt = nowStamp();
-      t.completionNote = withNote ? document.getElementById('completeNoteInput').value.trim() : (t.completionNote || '');
-      t.updatedAt = new Date().toISOString();
-      t.syncStatus = 'pending';
-      cancelTaskNotification(t.id);
-      saveState();
-      closeSheet('completeModal');
-      renderAll();
-      toast('✅ Task completed!');
-      maybeAutoSync();
-    }
-    document.getElementById('saveCompleteNoteBtn').onclick = () => finalizeDone(true);
-    document.getElementById('skipCompleteNoteBtn').onclick = () => finalizeDone(false);
-
-    function openNewTask(defaultDate = '') {
-      document.getElementById('taskModalTitle').textContent = 'New Task';
-      document.getElementById('taskForm').reset();
-      document.getElementById('taskId').value = '';
-      document.getElementById('taskStatus').value = activeTab === 'board' ? activeCol : 'todo';
-      document.getElementById('taskDueDate').value = defaultDate || toYMD(new Date());
-      document.getElementById('taskRepeat').value = 'none';
-      document.getElementById('deleteFromModalBtn').classList.add('hidden');
-      openSheet('taskModal');
-    }
-
-    function openEditTask(id) {
-      const t = tasks.find(x => x.id === id);
-      if (!t) return;
-      document.getElementById('taskModalTitle').textContent = 'Edit Task';
-      document.getElementById('taskId').value = t.id;
-      document.getElementById('taskTitle').value = t.title;
-      document.getElementById('taskDesc').value = t.desc || '';
-      document.getElementById('taskStatus').value = t.status;
-      document.getElementById('taskPriority').value = t.priority;
-      document.getElementById('taskDueDate').value = t.dueDate || '';
-      document.getElementById('taskDueTime').value = t.dueTime || '';
-      document.getElementById('taskRepeat').value = t.repeat || 'none';
-      document.getElementById('taskAssignedTo').value = t.assignedTo || '';
-      document.getElementById('taskTag').value = t.tag || '';
-      document.getElementById('taskCompletionNote').value = t.completionNote || '';
-      document.getElementById('deleteFromModalBtn').classList.remove('hidden');
-      openSheet('taskModal');
-    }
-
-    document.getElementById('deleteFromModalBtn').onclick = () => {
-      const id = document.getElementById('taskId').value;
-      if (!id || !confirm('Delete this task?')) return;
-      const t = tasks.find(x => x.id === id);
-      deletedIds.push(t && t.gcalEventId ? { id, gcalEventId: t.gcalEventId } : { id });
-      tasks = tasks.filter(x => x.id !== id);
-      cancelTaskNotification(id);
-      saveState();
-      closeSheet('taskModal');
-      renderAll();
-      toast('Task deleted');
-      maybeAutoSync();
-    };
-
-    document.getElementById('taskForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const id = document.getElementById('taskId').value;
-      const status = document.getElementById('taskStatus').value;
-      const data = {
-        title: document.getElementById('taskTitle').value.trim(),
-        desc: document.getElementById('taskDesc').value.trim(),
-        status,
-        priority: document.getElementById('taskPriority').value,
-        dueDate: document.getElementById('taskDueDate').value,
-        dueTime: document.getElementById('taskDueTime').value,
-        repeat: document.getElementById('taskRepeat').value,
-        assignedTo: document.getElementById('taskAssignedTo').value.trim(),
-        tag: document.getElementById('taskTag').value.trim(),
-        completionNote: document.getElementById('taskCompletionNote').value.trim(),
-        completedDate: status === 'done' ? toYMD(new Date()) : '',
-        completedAt: status === 'done' ? nowStamp() : '',
-        updatedAt: new Date().toISOString(),
-        syncStatus: 'pending'
-      };
-      if (!data.title) return;
-      let savedTask;
-      if (id) {
-        const idx = tasks.findIndex(x => x.id === id);
-        if (idx !== -1) {
-          tasks[idx] = { ...tasks[idx], ...data };
-          savedTask = tasks[idx];
-        }
-        toast('Task updated');
-      } else {
-        savedTask = { id: uid(), gcalEventId: '', employee: settings.employeeName || 'Owner', ...data };
-        tasks.unshift(savedTask);
-        toast('Task added');
-      }
-      if (savedTask.status === 'done') cancelTaskNotification(savedTask.id);
-      else scheduleTaskNotification(savedTask);
-      saveState();
-      closeSheet('taskModal');
-      renderAll();
-      maybeAutoSync();
-    });
-
-    function openSheet(id) { document.getElementById(id).classList.add('open'); }
-    function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
-
-    // Feature 9: Voice-to-Task
-    function startVoiceInput(onText) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        toast('Voice input not supported on this device/browser.');
-        return;
-      }
-      const rec = new SR();
-      rec.lang = voiceLang;
-      rec.interimResults = false;
-      toast(`🎤 Listening (${voiceLang === 'hi-IN' ? 'Hindi' : 'English'})...`);
-      rec.onresult = ev => {
-        const txt = ev.results[0][0].transcript.trim();
-        if (txt) onText(txt);
-      };
-      rec.onerror = err => toast('Mic error: ' + err.error);
-      rec.start();
-    }
-
-    document.getElementById('voiceLangBtn').onclick = () => {
-      voiceLang = voiceLang === 'en-IN' ? 'hi-IN' : 'en-IN';
-      document.getElementById('voiceLangBtn').textContent = `EN/हिं: ${voiceLang === 'hi-IN' ? 'हिं' : 'EN'}`;
-    };
-    document.getElementById('modalMicBtn').onclick = () => {
-      startVoiceInput(txt => { document.getElementById('taskTitle').value = txt; toast('Captured: ' + txt); });
-    };
-    document.getElementById('quickMicBtn').onclick = () => {
-      startVoiceInput(txt => {
-        openNewTask();
-        document.getElementById('taskTitle').value = txt;
-      });
-    };
-
-    // Feature 6: 1-Tap WhatsApp EOD Report
-    document.getElementById('drawerWhatsappReport').onclick = () => {
-      toggleDrawer(false);
-      const today = toYMD(new Date());
-      const doneToday = tasks.filter(t => t.status === 'done' && !isArchivedDone(t));
-      const doing = tasks.filter(t => t.status === 'inprogress');
-      const todo = tasks.filter(t => t.status === 'todo');
-      const emp = settings.employeeName || 'Daily Flow';
-
-      const lines = [
-        `📋 *Daily Work Report — ${emp}*`,
-        `📅 Date: ${today}`,
-        '',
-        `✅ *Completed Today (${doneToday.length}):*`,
-        ...(doneToday.length ? doneToday.map(t => `• ${t.title}${t.completionNote ? ' (' + t.completionNote + ')' : ''}`) : ['• None']),
-        '',
-        `⏳ *In Progress (${doing.length}):*`,
-        ...(doing.length ? doing.map(t => `• ${t.title}`) : ['• None']),
-        '',
-        `📌 *Pending To Do (${todo.length}):*`,
-        ...(todo.length ? todo.slice(0, 10).map(t => `• ${t.title}`) : ['• None'])
-      ];
-      const msg = lines.join('\n');
-      if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-      toast('Report ready for WhatsApp & copied!');
-    };
-
-    // Feature 2: QR Code Share & Scan/Paste Onboarding
-    function buildSetupCode() {
-      const payload = { syncUrl: settings.syncUrl || '', syncToken: settings.syncToken || '' };
-      return 'DFSYNC1:' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    }
-
-    function applySetupCode(raw) {
-      const code = String(raw || '').trim();
-      if (!code.startsWith('DFSYNC1:')) { toast('Invalid Setup Code'); return false; }
-      try {
-        const json = JSON.parse(decodeURIComponent(escape(atob(code.slice(8)))));
-        settings.syncUrl = json.syncUrl || '';
-        settings.syncToken = json.syncToken || '';
-        settings.role = 'employee';
-        saveState();
-        toast('✅ Team Sheet Connected!');
-        return true;
-      } catch (e) { toast('Invalid QR / Setup Code'); return false; }
-    }
-
-    document.getElementById('drawerShareQr').onclick = () => {
-      toggleDrawer(false);
-      if (!settings.syncUrl) { toast('First set Web App URL in Sync Setup'); return; }
-      const code = buildSetupCode();
-      document.getElementById('shareCodeBox').value = code;
-      const canvas = document.getElementById('shareQrCanvas');
-      if (window.qrcode) {
-        const qr = window.qrcode(0, 'M');
-        qr.addData(code);
-        qr.make();
-        const size = 200;
-        const count = qr.getModuleCount();
-        const cell = size / count;
-        canvas.width = size; canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
-        ctx.fillStyle = '#0f172a';
-        for (let r = 0; r < count; r++) {
-          for (let c = 0; c < count; c++) {
-            if (qr.isDark(r, c)) ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
-          }
-        }
-      }
-      openSheet('shareQrModal');
-    };
-
-    document.getElementById('copyShareCodeBtn').onclick = () => {
-      const val = document.getElementById('shareCodeBox').value;
-      if (navigator.clipboard) navigator.clipboard.writeText(val);
-      toast('Setup Code copied!');
-    };
-
-    function stopQrScanner() {
-      if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
-      if (qrStream) { qrStream.getTracks().forEach(tr => tr.stop()); qrStream = null; }
-      document.getElementById('qrVideo').classList.add('hidden');
-    }
-
-    document.getElementById('drawerScanQr').onclick = () => { toggleDrawer(false); openSheet('scanQrModal'); };
-    document.getElementById('openJoinFromSettingsBtn').onclick = () => { closeSheet('settingsModal'); openSheet('scanQrModal'); };
-    document.getElementById('closeScanModalBtn').onclick = () => { stopQrScanner(); closeSheet('scanQrModal'); };
-
-    document.getElementById('startCameraQrBtn').onclick = async () => {
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
-        toast('Camera QR unavailable here — paste the DFSYNC1 code below.');
-        return;
-      }
-      try {
-        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        const vid = document.getElementById('qrVideo');
-        vid.srcObject = qrStream;
-        vid.classList.remove('hidden');
-        const detector = new BarcodeDetector({ formats: ['qr_code'] });
-        qrTimer = setInterval(async () => {
-          try {
-            const codes = await detector.detect(vid);
-            if (codes.length && applySetupCode(codes[0].rawValue)) {
-              stopQrScanner();
-              closeSheet('scanQrModal');
-              syncWithGoogle(false);
-            }
-          } catch (e) {}
-        }, 450);
-      } catch (err) {
-        toast('Camera permission denied — paste code below.');
-      }
-    };
-
-    document.getElementById('applySetupCodeBtn').onclick = () => {
-      if (applySetupCode(document.getElementById('pasteSetupCode').value)) {
-        stopQrScanner();
-        closeSheet('scanQrModal');
-        syncWithGoogle(false);
-      }
-    };
-
-    // Drawer & Navigation
-    function toggleDrawer(open) {
-      document.getElementById('drawer').classList.toggle('open', open);
-      document.getElementById('drawerBackdrop').classList.toggle('open', open);
-    }
-    document.getElementById('menuBtn').onclick = () => toggleDrawer(true);
-    document.getElementById('drawerBackdrop').onclick = () => toggleDrawer(false);
-
-    function switchTab(tabName) {
-      activeTab = tabName;
-      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-      document.getElementById('boardView').classList.toggle('hidden', tabName !== 'board');
-      document.getElementById('calendarView').classList.toggle('hidden', tabName !== 'calendar');
-      document.getElementById('alertsView').classList.toggle('hidden', tabName !== 'alerts');
-      document.getElementById('historyView').classList.toggle('hidden', tabName !== 'history');
-      document.getElementById('teamView').classList.toggle('hidden', tabName !== 'team');
-      renderAll();
-    }
-
-    document.querySelectorAll('.nav-item').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
-    document.getElementById('drawerHistory').onclick = () => { toggleDrawer(false); switchTab('history'); };
-    document.getElementById('drawerTeamReport').onclick = () => { toggleDrawer(false); switchTab('team'); };
-    document.getElementById('backToBoardFromHistory').onclick = () => switchTab('board');
-    document.getElementById('backToBoardFromTeam').onclick = () => switchTab('board');
-
-    document.querySelectorAll('.col-tab').forEach(tab => {
-      tab.onclick = () => {
-        document.querySelectorAll('.col-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        activeCol = tab.dataset.col;
-        renderBoard();
-      };
-    });
-
-    document.querySelectorAll('.chip').forEach(ch => {
-      ch.onclick = () => {
-        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-        ch.classList.add('active');
-        activeFilter = ch.dataset.filter;
-        renderBoard();
-      };
-    });
-
-    document.getElementById('searchToggleBtn').onclick = () => {
-      const sb = document.getElementById('searchBar');
-      sb.classList.toggle('open');
-      if (sb.classList.contains('open')) document.getElementById('searchInput').focus();
-    };
-    document.getElementById('clearSearchBtn').onclick = () => {
-      document.getElementById('searchInput').value = '';
-      document.getElementById('searchBar').classList.remove('open');
-      renderBoard();
-    };
-    document.getElementById('searchInput').oninput = renderBoard;
-
-    document.getElementById('calPrevBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); };
-    document.getElementById('calNextBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); };
-    document.getElementById('calTodayBtn').onclick = () => { calCursor = new Date(); selectedDate = toYMD(new Date()); renderCalendar(); };
-    document.getElementById('addOnDateBtn').onclick = () => openNewTask(selectedDate);
-    document.getElementById('fabBtn').onclick = () => openNewTask();
-
-    document.getElementById('drawerTheme').onclick = () => {
-      settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
-      document.body.classList.toggle('light', settings.theme === 'light');
-      saveState(); toggleDrawer(false);
-    };
-    document.getElementById('drawerSyncSetup').onclick = () => {
-      toggleDrawer(false);
-      document.getElementById('employeeNameInput').value = settings.employeeName || '';
-      document.getElementById('roleSelect').value = settings.role || 'manager';
-      document.getElementById('syncUrl').value = settings.syncUrl || '';
-      document.getElementById('syncToken').value = settings.syncToken || '';
-      document.getElementById('autoSync').checked = !!settings.autoSync;
-      openSheet('settingsModal');
-    };
-    document.getElementById('saveSettingsBtn').onclick = () => {
-      settings.employeeName = document.getElementById('employeeNameInput').value.trim();
-      settings.role = document.getElementById('roleSelect').value;
-      settings.syncUrl = document.getElementById('syncUrl').value.trim();
-      settings.syncToken = document.getElementById('syncToken').value.trim();
-      settings.autoSync = document.getElementById('autoSync').checked;
-      saveState();
-      closeSheet('settingsModal');
-      renderAll();
-      toast('Settings saved');
-    };
-    document.getElementById('drawerSyncNow').onclick = () => { toggleDrawer(false); syncWithGoogle(false); };
-    document.getElementById('topSyncBtn').onclick = () => syncWithGoogle(false);
-    document.getElementById('drawerNotify').onclick = () => { toggleDrawer(false); requestNativeNotifyPermission(); };
-
-    function updateSyncBadge() {
-      const dot = document.getElementById('syncDot');
-      const txt = document.getElementById('syncText');
-      const pending = tasks.filter(t => t.syncStatus !== 'synced').length + deletedIds.length;
-      if (!navigator.onLine) { dot.className = 'dot offline'; txt.textContent = `Offline (${pending})`; }
-      else if (!settings.syncUrl) { dot.className = 'dot offline'; txt.textContent = 'Local'; }
-      else if (pending > 0) { dot.className = 'dot pending'; txt.textContent = `Sync (${pending})`; }
-      else { dot.className = 'dot'; txt.textContent = 'Synced'; }
-    }
-    function maybeAutoSync() { if (settings.autoSync && navigator.onLine && settings.syncUrl) syncWithGoogle(true); }
-
-    async function syncWithGoogle(silent) {
-      if (!settings.syncUrl) {
-        if (!silent) document.getElementById('drawerSyncSetup').click();
-        toast('Add Apps Script URL in Sync Setup');
-        return;
-      }
-      if (!navigator.onLine) { toast('Offline — changes saved locally'); return; }
-      toast('Syncing...');
-      try {
-        const res = await fetch(settings.syncUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            token: settings.syncToken || '',
-            employee: settings.employeeName || '',
-            role: settings.role || 'manager',
-            tasks,
-            deletedIds
-          })
-        });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Sync failed');
-        if (Array.isArray(data.tasks)) {
-          tasks = data.tasks.map(t => ({ ...t, syncStatus: 'synced' }));
-          tasks.forEach(t => { if (t.status !== 'done') scheduleTaskNotification(t); });
-        } else {
-          tasks = tasks.map(t => ({ ...t, syncStatus: 'synced' }));
-        }
-        deletedIds = [];
-        saveState();
-        processRecurringTasks();
-        renderAll();
-        toast('✅ Synced with Sheets & Calendar!');
-      } catch (err) { toast('❌ ' + err.message); }
-    }
-
-    function downloadFile(name, content, mime) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
-      a.download = name; a.click();
-    }
-    document.getElementById('exportCsvBtn').onclick = () => {
-      const h = ['ID','Title','Description','Status','Priority','DueDate','DueTime','Tag','Employee','AssignedTo','CompletedAt','CompletionNote','Repeat','UpdatedAt'];
-      const rows = tasks.map(t => h.map(k => `"${String(t[k[0].toLowerCase()+k.slice(1)]||'').replace(/"/g,'""')}"`).join(','));
-      downloadFile('daily-tasks.csv', [h.join(','), ...rows].join('\n'), 'text/csv');
-    };
-    document.getElementById('exportIcsBtn').onclick = () => {
-      const lines = ['BEGIN:VCALENDAR','VERSION:2.0'];
-      tasks.filter(t => t.dueDate).forEach(t => {
-        const dt = t.dueDate.replace(/-/g,'') + 'T' + (t.dueTime ? t.dueTime.replace(':','')+'00' : '090000');
-        lines.push('BEGIN:VEVENT', `UID:${t.id}`, `DTSTART:${dt}`, `SUMMARY:${t.title}`, 'END:VEVENT');
-      });
-      lines.push('END:VCALENDAR');
-      downloadFile('daily-tasks.ics', lines.join('\r\n'), 'text/calendar');
-    };
-    document.getElementById('exportJsonBtn').onclick = () => downloadFile('daily-flow-backup.json', JSON.stringify({ tasks, settings }, null, 2), 'application/json');
-
-    // Init
-    document.body.classList.toggle('light', settings.theme === 'light');
-    processRecurringTasks();
-    updateDrawerProfile();
-    updateSyncBadge();
-    renderAll();
-  </script>
+  <!-- Biometric App Lock Overlay -->
+  <div id="lockOverlay" class="hidden" style="position:fixed; inset:0; z-index:300; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center;">
+    <div class="brand-logo" style="width:64px; height:64px; font-size:24px; border-radius:18px;">DF</div>
+    <h2 style="font-size:20px;">Daily Flow Pro Locked</h2>
+    <p style="font-size:13px; color:var(--muted);">Verify your fingerprint, face, or device PIN to access your tasks.</p>
+    <button type="button" class="btn btn-primary" id="unlockAppBtn">🔐 Unlock Now</button>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
