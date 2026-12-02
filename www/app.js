@@ -411,16 +411,20 @@
       });
     });
 
-    const endDrag = () => {
+    const endDrag = e => {
       if (!dragging) return;
       dragging = false;
       card.style.opacity = '1';
+      if (e && handle.hasPointerCapture && handle.hasPointerCapture(e.pointerId)) {
+        try { handle.releasePointerCapture(e.pointerId); } catch (err) {}
+      }
       let targetCol = null;
       document.querySelectorAll('.col-tab').forEach(tab => {
         if (tab.classList.contains('drop-hover')) targetCol = tab.dataset.col;
         tab.classList.remove('drop-hover');
       });
-      if (ghost) { ghost.remove(); ghost = null; }
+      document.querySelectorAll('.dragging-ghost').forEach(g => g.remove());
+      ghost = null;
       if (targetCol && targetCol !== task.status) moveTask(task.id, targetCol);
     };
     handle.addEventListener('pointerup', endDrag);
@@ -428,29 +432,60 @@
 
     const canRight = task.status !== 'done';
     const canLeft = task.status !== 'todo';
+    let horizLocked = false;
+
+    const resetSwipeStyle = () => {
+      card.style.transition = 'transform 0.16s ease, box-shadow 0.16s ease';
+      card.style.transform = '';
+      card.style.boxShadow = '';
+      startX = 0; startY = 0; horizLocked = false;
+    };
 
     card.addEventListener('touchstart', e => {
       if (e.target.closest('.drag-handle') || e.target.closest('button')) return;
-      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      horizLocked = false;
+      card.style.transition = 'none';
     }, { passive: true });
 
     card.addEventListener('touchmove', e => {
       if (!startX) return;
       const dx = e.touches[0].clientX - startX;
       const dy = e.touches[0].clientY - startY;
-      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
-        if ((dx > 0 && !canRight) || (dx < 0 && !canLeft)) return;
-        card.style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px)`;
+
+      if (!horizLocked) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) {
+          startX = 0;
+          return;
+        }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          if ((dx > 0 && !canRight) || (dx < 0 && !canLeft)) {
+            startX = 0;
+            return;
+          }
+          horizLocked = true;
+        }
       }
-    }, { passive: true });
+
+      if (horizLocked) {
+        e.preventDefault();
+        const clamped = Math.max(-110, Math.min(110, dx));
+        card.style.transform = `translateX(${clamped}px)`;
+        card.style.boxShadow = clamped > 25
+          ? 'inset 4px 0 0 #10b981'
+          : clamped < -25
+          ? 'inset -4px 0 0 #f59e0b'
+          : '';
+      }
+    }, { passive: false });
 
     card.addEventListener('touchend', e => {
       if (!startX) return;
       const dx = e.changedTouches[0].clientX - startX;
-      const dy = e.changedTouches[0].clientY - startY;
-      card.style.transform = '';
-      startX = 0; startY = 0;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      const wasLocked = horizLocked;
+      resetSwipeStyle();
+      if (wasLocked && Math.abs(dx) > 42) {
         if (dx > 0 && canRight) {
           const next = task.status === 'todo' ? 'inprogress' : 'done';
           moveTask(task.id, next);
@@ -460,6 +495,8 @@
         }
       }
     });
+
+    card.addEventListener('touchcancel', resetSwipeStyle);
   }
 
   function renderCalendar() {
@@ -869,6 +906,7 @@
 
   // Drawer & Navigation
   function toggleDrawer(open) {
+    document.querySelectorAll('.dragging-ghost').forEach(g => g.remove());
     if (open) {
       renderStats();
       updateDrawerProfile();
@@ -876,8 +914,22 @@
     document.getElementById('drawer').classList.toggle('open', open);
     document.getElementById('drawerBackdrop').classList.toggle('open', open);
   }
-  document.getElementById('menuBtn').onclick = () => toggleDrawer(true);
-  document.getElementById('drawerBackdrop').onclick = () => toggleDrawer(false);
+  document.getElementById('menuBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    toggleDrawer(true);
+  });
+  document.querySelector('.app-title').addEventListener('click', () => toggleDrawer(true));
+  document.getElementById('drawerBackdrop').addEventListener('click', () => toggleDrawer(false));
+
+  // Allow closing bottom sheets by tapping backdrop
+  document.querySelectorAll('.sheet-backdrop').forEach(bd => {
+    bd.addEventListener('click', e => {
+      if (e.target === bd) {
+        if (bd.id === 'scanQrModal') stopQrScanner();
+        bd.classList.remove('open');
+      }
+    });
+  });
 
   function switchTab(tabName) {
     activeTab = tabName;
@@ -1042,7 +1094,7 @@
       saveState();
       processRecurringTasks();
       renderAll();
-      toast('✅ Synced with Sheets & Calendar!');
+      toast(data.calendarNotice ? '✅ ' + data.calendarNotice : '✅ Synced with Sheets & Calendar!');
     } catch (err) {
       clearTimeout(timer);
       updateSyncBadge();
