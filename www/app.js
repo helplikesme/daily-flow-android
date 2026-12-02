@@ -287,8 +287,8 @@
   function renderStats() {
     const done = tasks.filter(t => t.status === 'done').length;
     const pending = tasks.length - done;
-    const today = tasks.filter(isDueToday).length;
-    const overdue = tasks.filter(isOverdue).length;
+    const today = tasks.filter(t => isDueToday(t)).length;
+    const overdue = tasks.filter(t => isOverdue(t)).length;
 
     document.getElementById('statPending').textContent = pending;
     document.getElementById('statDone').textContent = done;
@@ -544,7 +544,7 @@
   }
 
   function renderHistory() {
-    const archived = tasks.filter(isArchivedDone);
+    const archived = tasks.filter(t => isArchivedDone(t));
     const box = document.getElementById('historyList');
     box.innerHTML = archived.length ? '' : '<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No archived tasks yet.</div>';
     archived.forEach(t => box.appendChild(createTaskCard(t)));

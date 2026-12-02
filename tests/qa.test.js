@@ -106,6 +106,17 @@ test('Reliability & Functional: safeJsonParse, normalizeTask, auto-archive, recu
   assert.equal(Core.isArchivedDone({ status: 'done', completedDate: '2026-12-01' }, now), true);
   assert.equal(Core.isArchivedDone({ status: 'done', completedDate: '2026-12-02' }, now), false);
 
+  // Regression guard: Array.prototype.filter passes array index (0, 1, ...) as 2nd arg
+  const filterTestList = [
+    { id: 'a', status: 'todo', dueDate: Core.toYMD(new Date()) },
+    { id: 'b', status: 'done', completedDate: '2020-01-01' }
+  ];
+  assert.doesNotThrow(() => filterTestList.filter(Core.isDueToday));
+  assert.doesNotThrow(() => filterTestList.filter(Core.isOverdue));
+  assert.doesNotThrow(() => filterTestList.filter(Core.isArchivedDone));
+  assert.equal(filterTestList.filter(Core.isDueToday).length, 1);
+  assert.equal(filterTestList.filter(Core.isArchivedDone).length, 1);
+
   const list = [{ id: 't1', title: 'Daily', status: 'done', completedDate: '2026-12-01', repeat: 'daily' }];
   let seq = 0;
   const spawned = Core.processRecurringList(list, () => 'new_' + (++seq), now);

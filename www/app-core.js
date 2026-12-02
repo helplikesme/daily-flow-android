@@ -10,7 +10,8 @@
   const VALID_REPEATS = new Set(['none', 'daily', 'weekdays', 'weekly']);
 
   function toYMD(d) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const dt = d instanceof Date && !isNaN(d.getTime()) ? d : new Date();
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   }
 
   function safeJsonParse(raw, fallback) {
@@ -91,24 +92,27 @@
     };
   }
 
-  function isOverdue(t, now = new Date()) {
+  function isOverdue(t, now) {
     if (!t || !t.dueDate || t.status === 'done') return false;
-    const today = toYMD(now);
+    const ref = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
+    const today = toYMD(ref);
     if (t.dueDate < today) return true;
     if (t.dueDate === today && t.dueTime) {
-      return t.dueTime < now.toTimeString().slice(0, 5);
+      return t.dueTime < ref.toTimeString().slice(0, 5);
     }
     return false;
   }
 
-  function isDueToday(t, now = new Date()) {
-    return Boolean(t && t.dueDate === toYMD(now) && t.status !== 'done');
+  function isDueToday(t, now) {
+    const ref = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
+    return Boolean(t && t.dueDate === toYMD(ref) && t.status !== 'done');
   }
 
-  function isArchivedDone(t, now = new Date()) {
+  function isArchivedDone(t, now) {
     if (!t || t.status !== 'done') return false;
+    const ref = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
     const doneDay = t.completedDate || (t.completedAt ? t.completedAt.slice(0, 10) : '') || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
-    return Boolean(doneDay && doneDay < toYMD(now));
+    return Boolean(doneDay && doneDay < toYMD(ref));
   }
 
   function buildSetupCode(syncUrl, syncToken) {
