@@ -650,6 +650,18 @@
         <h3 style="font-size:15px; margin-bottom:10px;">⚠️ Pending &amp; Due Alerts</h3>
         <div class="task-list" id="alertsList"></div>
       </section>
+
+      <!-- COMPLETED HISTORY VIEW -->
+      <section id="historyView" class="hidden">
+        <div class="agenda-head">
+          <h3 style="font-size:15px;">📦 Completed History (Archived)</h3>
+          <button class="mini-btn" id="backToBoardBtn">← Back to Board</button>
+        </div>
+        <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+          पिछले दिनों के पूरे किए गए टास्क यहाँ सुरक्षित रहते हैं (ताकि आज का बोर्ड साफ़ रहे)।
+        </p>
+        <div class="task-list" id="historyList"></div>
+      </section>
     </main>
 
     <!-- Bottom Navigation -->
@@ -691,6 +703,7 @@
       <div class="d-stat"><small>Overdue</small><strong id="statOverdue" style="color:var(--high);">0</strong></div>
     </div>
 
+    <button class="drawer-item" id="drawerHistory">📦 Completed History</button>
     <button class="drawer-item" id="drawerSyncNow">🔄 Sync Now (Sheets &amp; GCal)</button>
     <button class="drawer-item" id="drawerSyncSetup">⚙️ Google Sync Setup</button>
     <button class="drawer-item" id="drawerNotify">🔔 Enable Desktop/App Alerts</button>
@@ -847,6 +860,11 @@
       return false;
     }
     function isDueToday(t) { return t.dueDate === toYMD(new Date()) && t.status !== 'done'; }
+    function isArchivedDone(t) {
+      if (t.status !== 'done') return false;
+      const doneDay = t.completedDate || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
+      return Boolean(doneDay && doneDay < toYMD(new Date()));
+    }
 
     function renderStats() {
       const done = tasks.filter(t => t.status === 'done').length;
@@ -868,13 +886,17 @@
     function renderBoard() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const counts = { todo: 0, inprogress: 0, done: 0 };
-      tasks.forEach(t => { if (counts[t.status] !== undefined) counts[t.status]++; });
+      tasks.forEach(t => {
+        if (t.status === 'done' && isArchivedDone(t)) return;
+        if (counts[t.status] !== undefined) counts[t.status]++;
+      });
       document.getElementById('count-todo').textContent = counts.todo;
       document.getElementById('count-inprogress').textContent = counts.inprogress;
       document.getElementById('count-done').textContent = counts.done;
 
       const list = tasks.filter(t => {
         if (t.status !== activeCol) return false;
+        if (t.status === 'done' && isArchivedDone(t)) return false;
         if (q && !(t.title.toLowerCase().includes(q) || (t.desc||'').toLowerCase().includes(q) || (t.tag||'').toLowerCase().includes(q))) return false;
         if (activeFilter === 'TODAY' && !isDueToday(t)) return false;
         if (activeFilter === 'OVERDUE' && !isOverdue(t)) return false;
@@ -1061,17 +1083,26 @@
       urgent.forEach(t => box.appendChild(createTaskCard(t)));
     }
 
+    function renderHistory() {
+      const archived = tasks.filter(isArchivedDone);
+      const box = document.getElementById('historyList');
+      box.innerHTML = archived.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No archived tasks from previous days yet.</div>`;
+      archived.forEach(t => box.appendChild(createTaskCard(t)));
+    }
+
     function renderAll() {
       renderStats();
       if (activeTab === 'board') renderBoard();
       if (activeTab === 'calendar') renderCalendar();
       if (activeTab === 'alerts') renderAlerts();
+      if (activeTab === 'history') renderHistory();
     }
 
     function moveTask(id, status) {
       const t = tasks.find(x => x.id === id);
       if (!t || t.status === status) return;
       t.status = status;
+      t.completedDate = status === 'done' ? toYMD(new Date()) : '';
       t.updatedAt = new Date().toISOString();
       t.syncStatus = 'pending';
       saveState();
@@ -1129,6 +1160,7 @@
         dueDate: document.getElementById('taskDueDate').value,
         dueTime: document.getElementById('taskDueTime').value,
         tag: document.getElementById('taskTag').value.trim(),
+        completedDate: document.getElementById('taskStatus').value === 'done' ? toYMD(new Date()) : '',
         updatedAt: new Date().toISOString(),
         syncStatus: 'pending'
       };
@@ -1158,18 +1190,22 @@
     document.getElementById('menuBtn').onclick = () => toggleDrawer(true);
     document.getElementById('drawerBackdrop').onclick = () => toggleDrawer(false);
 
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.getElementById('boardView').classList.toggle('hidden', tabName !== 'board');
+      document.getElementById('calendarView').classList.toggle('hidden', tabName !== 'calendar');
+      document.getElementById('alertsView').classList.toggle('hidden', tabName !== 'alerts');
+      document.getElementById('historyView').classList.toggle('hidden', tabName !== 'history');
+      renderAll();
+    }
+
     // Navigation Tabs
     document.querySelectorAll('.nav-item').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeTab = btn.dataset.tab;
-        document.getElementById('boardView').classList.toggle('hidden', activeTab !== 'board');
-        document.getElementById('calendarView').classList.toggle('hidden', activeTab !== 'calendar');
-        document.getElementById('alertsView').classList.toggle('hidden', activeTab !== 'alerts');
-        renderAll();
-      };
+      btn.onclick = () => switchTab(btn.dataset.tab);
     });
+    document.getElementById('drawerHistory').onclick = () => { toggleDrawer(false); switchTab('history'); };
+    document.getElementById('backToBoardBtn').onclick = () => switchTab('board');
 
     // Column Tabs
     document.querySelectorAll('.col-tab').forEach(tab => {
