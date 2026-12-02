@@ -40,18 +40,21 @@ jobs:
           ./gradlew assembleDebug bundleRelease
 
       - name: Sign Release AAB (when Play Store Keystore secrets are configured)
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > release.keystore
-          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
-            -keystore release.keystore -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
-            android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-          rm -f release.keystore
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore release.keystore -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
+              android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+            rm -f release.keystore
+          else
+            echo "No Play Store keystore configured; skipping AAB signing."
+          fi
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
