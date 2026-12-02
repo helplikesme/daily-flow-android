@@ -426,6 +426,9 @@
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
 
+    const canRight = task.status !== 'done';
+    const canLeft = task.status !== 'todo';
+
     card.addEventListener('touchstart', e => {
       if (e.target.closest('.drag-handle') || e.target.closest('button')) return;
       startX = e.touches[0].clientX; startY = e.touches[0].clientY;
@@ -435,7 +438,8 @@
       if (!startX) return;
       const dx = e.touches[0].clientX - startX;
       const dy = e.touches[0].clientY - startY;
-      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 18) {
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+        if ((dx > 0 && !canRight) || (dx < 0 && !canLeft)) return;
         card.style.transform = `translateX(${Math.max(-90, Math.min(90, dx))}px)`;
       }
     }, { passive: true });
@@ -446,13 +450,13 @@
       const dy = e.changedTouches[0].clientY - startY;
       card.style.transform = '';
       startX = 0; startY = 0;
-      if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (dx > 0) {
-          const next = task.status === 'todo' ? 'inprogress' : task.status === 'inprogress' ? 'done' : null;
-          if (next) moveTask(task.id, next);
-        } else {
-          const prev = task.status === 'done' ? 'inprogress' : task.status === 'inprogress' ? 'todo' : null;
-          if (prev) moveTask(task.id, prev);
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+        if (dx > 0 && canRight) {
+          const next = task.status === 'todo' ? 'inprogress' : 'done';
+          moveTask(task.id, next);
+        } else if (dx < 0 && canLeft) {
+          const prev = task.status === 'done' ? 'inprogress' : 'todo';
+          moveTask(task.id, prev);
         }
       }
     });
@@ -865,6 +869,10 @@
 
   // Drawer & Navigation
   function toggleDrawer(open) {
+    if (open) {
+      renderStats();
+      updateDrawerProfile();
+    }
     document.getElementById('drawer').classList.toggle('open', open);
     document.getElementById('drawerBackdrop').classList.toggle('open', open);
   }
@@ -975,6 +983,8 @@
     toast('Settings saved securely');
   };
 
+  document.getElementById('syncChip').style.cursor = 'pointer';
+  document.getElementById('syncChip').onclick = () => syncWithGoogle(false);
   document.getElementById('drawerSyncNow').onclick = () => { toggleDrawer(false); syncWithGoogle(false); };
   document.getElementById('topSyncBtn').onclick = () => syncWithGoogle(false);
   document.getElementById('drawerNotify').onclick = () => { toggleDrawer(false); requestNativeNotifyPermission(); };
@@ -1001,10 +1011,14 @@
       return;
     }
     if (!navigator.onLine) { toast('Offline — changes saved locally'); return; }
+    document.getElementById('syncText').textContent = 'Syncing...';
     toast('Syncing...');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
     try {
       const res = await fetch(settings.syncUrl, {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           token: settings.syncToken || '',
@@ -1015,12 +1029,9 @@
           deletedIds
         })
       });
+      clearTimeout(timer);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Sync failed');
-      if (data.roleDenied) {
-        settings.role = 'employee';
-        toast('⚠️ Invalid Manager PIN — synced in Employee mode');
-      }
       if (Array.isArray(data.tasks)) {
         tasks = data.tasks.map(t => normalizeTask({ ...t, syncStatus: 'synced' }));
         tasks.forEach(t => { if (t.status !== 'done') scheduleTaskNotification(t); });
@@ -1031,8 +1042,12 @@
       saveState();
       processRecurringTasks();
       renderAll();
-      if (!data.roleDenied) toast('✅ Synced with Sheets & Calendar!');
-    } catch (err) { toast('❌ ' + err.message); }
+      toast('✅ Synced with Sheets & Calendar!');
+    } catch (err) {
+      clearTimeout(timer);
+      updateSyncBadge();
+      toast('❌ Sync: ' + (err.name === 'AbortError' ? 'Timeout (25s) — check internet or Apps Script' : err.message));
+    }
   }
 
   function downloadFile(name, content, mime) {
@@ -1111,10 +1126,12 @@
   // Init
   (async function boot() {
     document.body.classList.toggle('light', settings.theme === 'light');
-    await syncSecretsWithKeystore();
-    await verifyBiometricLockOnBoot();
     processRecurringTasks();
     updateDrawerProfile();
+    updateSyncBadge();
+    renderAll();
+    await syncSecretsWithKeystore();
+    await verifyBiometricLockOnBoot();
     updateSyncBadge();
     renderAll();
   })();
