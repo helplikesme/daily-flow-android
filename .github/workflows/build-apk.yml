@@ -26,7 +26,7 @@ jobs:
 
       - name: Install npm dependencies, audit & run QA Security Tests
         run: |
-          npm install
+          npm ci
           npm audit --omit=dev --audit-level=high
           npm test
           npx cap sync android
