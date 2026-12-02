@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Daily Flow</title>
+  <title>Daily Flow Pro</title>
+  <script src="qrcode.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -35,12 +36,7 @@
       --border: rgba(15, 23, 42, 0.1);
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       height: 100%;
@@ -59,7 +55,6 @@
       padding-bottom: var(--safe-bottom);
     }
 
-    /* Compact Top App Bar */
     .topbar {
       height: 56px;
       background: var(--surface);
@@ -67,200 +62,85 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 12px;
+      padding: 0 10px;
       flex-shrink: 0;
       z-index: 30;
     }
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .icon-action {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      font-size: 20px;
-      cursor: pointer;
+      width: 38px; height: 38px; border-radius: 12px; border: none;
+      background: transparent; color: var(--text);
+      display: grid; place-items: center; font-size: 19px; cursor: pointer;
     }
     .icon-action:active { background: var(--accent-soft); }
-    .app-title { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+    .app-title { font-size: 16px; font-weight: 700; white-space: nowrap; }
     .sync-chip {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+      font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--done); }
     .dot.offline { background: var(--medium); }
     .dot.pending { background: var(--accent); }
 
-    /* Expandable Search Bar */
     .search-bar {
-      background: var(--surface);
-      padding: 8px 14px;
+      background: var(--surface); padding: 8px 14px;
       border-bottom: 1px solid var(--border);
-      display: none;
-      gap: 8px;
-      align-items: center;
+      display: none; gap: 8px; align-items: center;
     }
     .search-bar.open { display: flex; }
     .search-bar input {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 14px;
+      flex: 1; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 8px 12px; border-radius: 10px; font-size: 14px;
     }
 
-    /* Main Scrollable Content */
     .content {
-      flex: 1;
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 12px 14px 86px;
-      -webkit-overflow-scrolling: touch;
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      padding: 12px 14px 88px; -webkit-overflow-scrolling: touch;
     }
 
-    /* Column Switcher & Drop Targets */
     .col-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: var(--surface);
-      padding: 5px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      margin-bottom: 10px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--surface); padding: 5px; border-radius: 14px;
+      border: 1px solid var(--border); margin-bottom: 10px;
+      position: sticky; top: 0; z-index: 20;
     }
     .col-tab {
-      border: 2px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 4px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
+      border: 2px solid transparent; background: transparent; color: var(--muted);
+      padding: 8px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
       transition: all 0.15s;
     }
-    .col-tab.active {
-      background: var(--accent);
-      color: #fff;
-    }
-    .col-tab.drop-hover {
-      border-color: var(--done);
-      background: rgba(16, 185, 129, 0.22);
-      color: var(--text);
-      transform: scale(1.03);
-    }
-    .col-badge {
-      background: rgba(255, 255, 255, 0.18);
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 11px;
-    }
+    .col-tab.active { background: var(--accent); color: #fff; }
+    .col-tab.drop-hover { border-color: var(--done); background: rgba(16, 185, 129, 0.22); color: var(--text); transform: scale(1.03); }
+    .col-badge { background: rgba(255, 255, 255, 0.18); padding: 1px 6px; border-radius: 999px; font-size: 11px; }
 
-    /* Quick Filter Chips */
-    .filter-strip {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 10px;
-      scrollbar-width: none;
-    }
+    .filter-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
     .filter-strip::-webkit-scrollbar { display: none; }
     .chip {
-      flex-shrink: 0;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      cursor: pointer;
+      flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
     }
-    .chip.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
+    .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-    /* Task Cards */
-    .task-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
     .task-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 12px 10px;
-      position: relative;
-      touch-action: pan-y;
-      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 12px 10px; position: relative; touch-action: pan-y;
+      transition: transform 0.15s ease, opacity 0.15s ease;
     }
     .task-card.overdue { border-left: 4px solid var(--high); }
     .task-card.due-today { border-left: 4px solid var(--progress); }
     .task-card.dragging-ghost {
-      position: fixed;
-      z-index: 200;
-      pointer-events: none;
-      opacity: 0.92;
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
-      transform: scale(1.03);
-      width: calc(100vw - 28px);
+      position: fixed; z-index: 200; pointer-events: none; opacity: 0.92;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45); transform: scale(1.03); width: calc(100vw - 28px);
     }
 
-    .card-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .drag-handle {
-      color: var(--muted);
-      font-size: 18px;
-      padding: 4px 6px 4px 0;
-      cursor: grab;
-      touch-action: none;
-      line-height: 1;
-    }
+    .card-row { display: flex; align-items: flex-start; gap: 10px; }
+    .drag-handle { color: var(--muted); font-size: 18px; padding: 4px 6px 4px 0; cursor: grab; touch-action: none; line-height: 1; }
     .card-body { flex: 1; min-width: 0; }
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .prio {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+    .prio { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px; text-transform: uppercase; }
     .prio-High { background: rgba(239, 68, 68, 0.18); color: #f87171; }
     .prio-Medium { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .prio-Low { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
@@ -268,77 +148,38 @@
     body.light .prio-Medium { color: #d97706; }
     body.light .prio-Low { color: #16a34a; }
 
+    .pill-tag {
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+      background: var(--accent-soft); color: var(--accent);
+    }
     .card-title { font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 3px; }
-    .card-desc { font-size: 12px; color: var(--muted); line-height: 1.35; margin-bottom: 8px; }
+    .card-desc { font-size: 12px; color: var(--muted); line-height: 1.35; margin-bottom: 6px; }
+    .card-note {
+      font-size: 11px; color: var(--done); background: rgba(16, 185, 129, 0.12);
+      padding: 4px 8px; border-radius: 8px; margin-bottom: 6px;
+    }
     .card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--muted);
-      padding-top: 8px;
-      border-top: 1px dashed var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; color: var(--muted); padding-top: 8px; border-top: 1px dashed var(--border);
     }
     .mini-actions { display: flex; gap: 6px; }
     .mini-btn {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      padding: 4px 9px;
-      border-radius: 8px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .mini-btn:active { background: var(--accent-soft); }
+    .drag-hint { text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
 
-    .drag-hint {
-      text-align: center;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-
-    /* Compact Mobile Calendar */
-    .cal-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .cal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
+    /* Calendar */
+    .cal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .cal-head h2 { font-size: 15px; font-weight: 700; }
-    .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-    }
-    .cal-w {
-      text-align: center;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      padding: 4px 0;
-    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-w { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; }
     .cal-d {
-      aspect-ratio: 1 / 1;
-      border-radius: 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid transparent;
+      aspect-ratio: 1 / 1; border-radius: 10px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 600;
+      cursor: pointer; border: 1px solid transparent;
     }
     .cal-d.empty { cursor: default; }
     .cal-d.today { border-color: var(--accent); color: var(--accent); }
@@ -349,261 +190,147 @@
     .cal-dot.high { background: var(--high); }
     .cal-d.selected .cal-dot { background: #fff; }
 
-    .agenda-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
+    .agenda-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 
-    /* Bottom Navigation */
+    /* Team Report Cards */
+    .team-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .team-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+    .team-metric { background: var(--bg); border-radius: 8px; padding: 6px 4px; }
+    .team-metric small { font-size: 10px; color: var(--muted); display: block; }
+    .team-metric strong { font-size: 15px; }
+
+    /* Bottom Nav & FAB */
     .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: calc(60px + var(--safe-bottom));
-      padding-bottom: var(--safe-bottom);
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      z-index: 35;
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(60px + var(--safe-bottom)); padding-bottom: var(--safe-bottom);
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr); z-index: 35;
     }
     .nav-item {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      position: relative;
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer; position: relative;
     }
     .nav-item.active { color: var(--accent); }
     .nav-icon { font-size: 18px; }
     .nav-badge {
-      position: absolute;
-      top: 6px;
-      right: 28%;
-      background: var(--high);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 5px;
-      border-radius: 999px;
+      position: absolute; top: 6px; right: 28%; background: var(--high); color: #fff;
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 999px;
     }
 
-    /* Floating Action Button */
     .fab {
-      position: fixed;
-      right: 18px;
-      bottom: calc(74px + var(--safe-bottom));
-      width: 54px;
-      height: 54px;
-      border-radius: 16px;
-      border: none;
-      background: linear-gradient(135deg, #3b82f6, #6366f1);
-      color: #fff;
-      font-size: 28px;
-      font-weight: 400;
-      box-shadow: 0 10px 24px rgba(59, 130, 246, 0.45);
-      cursor: pointer;
-      z-index: 36;
-      display: grid;
-      place-items: center;
+      position: fixed; right: 18px; bottom: calc(74px + var(--safe-bottom));
+      width: 54px; height: 54px; border-radius: 16px; border: none;
+      background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff;
+      font-size: 28px; box-shadow: 0 10px 24px rgba(59, 130, 246, 0.45);
+      cursor: pointer; z-index: 36; display: grid; place-items: center;
     }
     .fab:active { transform: scale(0.94); }
 
-    /* Side Navigation Drawer */
+    /* Drawer */
     .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.55);
-      z-index: 90;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 90;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
     }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      position: fixed;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 285px;
-      max-width: 82vw;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      z-index: 95;
-      transform: translateX(-100%);
-      transition: transform 0.22s ease;
-      display: flex;
-      flex-direction: column;
+      position: fixed; top: 0; bottom: 0; left: 0; width: 292px; max-width: 84vw;
+      background: var(--surface); border-right: 1px solid var(--border); z-index: 95;
+      transform: translateX(-100%); transition: transform 0.22s ease;
+      display: flex; flex-direction: column;
       padding: calc(18px + var(--safe-top)) 14px calc(18px + var(--safe-bottom));
       overflow-y: auto;
     }
     .drawer.open { transform: translateX(0); }
-    .drawer-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 12px;
-    }
+    .drawer-brand { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
     .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
+      width: 38px; height: 38px; border-radius: 10px;
       background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-weight: 800;
+      display: grid; place-items: center; color: #fff; font-weight: 800;
     }
-    .drawer-stats {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .d-stat {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
+    .drawer-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .d-stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
     .d-stat small { font-size: 10px; color: var(--muted); display: block; }
     .d-stat strong { font-size: 18px; }
-
     .drawer-item {
-      width: 100%;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      padding: 11px 10px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
+      width: 100%; border: none; background: transparent; color: var(--text);
+      padding: 10px; border-radius: 10px; display: flex; align-items: center; gap: 10px;
+      font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
     }
     .drawer-item:active { background: var(--accent-soft); }
     .drawer-sep { height: 1px; background: var(--border); margin: 8px 0; }
 
     /* Bottom Sheet Modal */
     .sheet-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      z-index: 110;
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); z-index: 110;
+      display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet {
-      background: var(--surface);
-      width: 100%;
-      max-width: 520px;
-      max-height: 88vh;
-      overflow-y: auto;
-      border-radius: 20px 20px 0 0;
-      padding: 18px 16px calc(22px + var(--safe-bottom));
-      border-top: 1px solid var(--border);
+      background: var(--surface); width: 100%; max-width: 520px; max-height: 90vh;
+      overflow-y: auto; border-radius: 20px 20px 0 0;
+      padding: 16px 16px calc(22px + var(--safe-bottom)); border-top: 1px solid var(--border);
     }
-    .sheet-handle {
-      width: 40px;
-      height: 4px;
-      border-radius: 999px;
-      background: var(--border);
-      margin: 0 auto 12px;
-    }
-    .sheet-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
+    .sheet-handle { width: 40px; height: 4px; border-radius: 999px; background: var(--border); margin: 0 auto 12px; }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .form-grid { display: grid; gap: 10px; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
     .form-grid input, .form-grid select, .form-grid textarea {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 14px;
-      font-family: inherit;
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 12px; border-radius: 10px; font-size: 14px; font-family: inherit;
     }
     .btn {
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-success { background: var(--done); border-color: var(--done); color: #fff; }
     .btn-danger { border-color: var(--high); color: var(--high); background: transparent; }
 
+    .qr-box {
+      background: #fff; padding: 14px; border-radius: 14px; display: grid;
+      place-items: center; margin: 8px auto; width: fit-content;
+    }
+    video#qrVideo {
+      width: 100%; max-height: 230px; border-radius: 12px; background: #000; object-fit: cover;
+    }
+
     .toast {
-      position: fixed;
-      top: calc(64px + var(--safe-top));
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--card);
-      border: 1px solid var(--accent);
-      color: var(--text);
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 600;
-      z-index: 250;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
-      max-width: 90vw;
-      text-align: center;
+      position: fixed; top: calc(64px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+      background: var(--card); border: 1px solid var(--accent); color: var(--text);
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      z-index: 250; box-shadow: 0 10px 25px rgba(0,0,0,0.35); max-width: 90vw; text-align: center;
     }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top App Bar -->
     <header class="topbar">
       <div class="topbar-left">
         <button class="icon-action" id="menuBtn" aria-label="Menu">☰</button>
-        <span class="app-title">Daily Flow</span>
+        <span class="app-title">Daily Flow Pro</span>
       </div>
-      <div style="display:flex; align-items:center; gap:6px;">
+      <div style="display:flex; align-items:center; gap:2px;">
         <span class="sync-chip" id="syncChip">
           <span class="dot" id="syncDot"></span>
           <span id="syncText">Local</span>
         </span>
+        <button class="icon-action" id="quickMicBtn" aria-label="Voice Task" title="Speak to add task">🎤</button>
         <button class="icon-action" id="searchToggleBtn" aria-label="Search">🔍</button>
         <button class="icon-action" id="topSyncBtn" aria-label="Sync">🔄</button>
       </div>
     </header>
 
-    <!-- Search Bar -->
     <div class="search-bar" id="searchBar">
-      <input type="search" id="searchInput" placeholder="Search tasks, tags..." />
+      <input type="search" id="searchInput" placeholder="Search tasks, employee, tags..." />
       <button class="mini-btn" id="clearSearchBtn">Close</button>
     </div>
 
-    <!-- Main Scrollable Content -->
     <main class="content">
       <!-- BOARD VIEW -->
       <section id="boardView">
@@ -615,6 +342,7 @@
 
         <div class="filter-strip">
           <button class="chip active" data-filter="ALL">All</button>
+          <button class="chip" data-filter="MINE">Assigned to Me</button>
           <button class="chip" data-filter="TODAY">Due Today</button>
           <button class="chip" data-filter="OVERDUE">Overdue</button>
           <button class="chip" data-filter="HIGH">High Priority</button>
@@ -654,45 +382,45 @@
       <!-- COMPLETED HISTORY VIEW -->
       <section id="historyView" class="hidden">
         <div class="agenda-head">
-          <h3 style="font-size:15px;">📦 Completed History (Archived)</h3>
-          <button class="mini-btn" id="backToBoardBtn">← Back to Board</button>
+          <h3 style="font-size:15px;">📦 Completed History</h3>
+          <button class="mini-btn" id="backToBoardFromHistory">← Board</button>
         </div>
         <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-          पिछले दिनों के पूरे किए गए टास्क यहाँ सुरक्षित रहते हैं (ताकि आज का बोर्ड साफ़ रहे)।
+          पिछले दिनों के पूरे किए गए टास्क यहाँ सुरक्षित हैं (आज का बोर्ड साफ़ रखने के लिए)।
         </p>
         <div class="task-list" id="historyList"></div>
       </section>
+
+      <!-- MANAGER TEAM REPORT VIEW -->
+      <section id="teamView" class="hidden">
+        <div class="agenda-head">
+          <h3 style="font-size:15px;">📊 Team Performance Report</h3>
+          <button class="mini-btn" id="backToBoardFromTeam">← Board</button>
+        </div>
+        <div class="task-list" id="teamList"></div>
+      </section>
     </main>
 
-    <!-- Bottom Navigation -->
     <nav class="bottom-nav">
-      <button class="nav-item active" data-tab="board">
-        <span class="nav-icon">📋</span>
-        <span>Board</span>
-      </button>
-      <button class="nav-item" data-tab="calendar">
-        <span class="nav-icon">📅</span>
-        <span>Calendar</span>
-      </button>
+      <button class="nav-item active" data-tab="board"><span class="nav-icon">📋</span><span>Board</span></button>
+      <button class="nav-item" data-tab="calendar"><span class="nav-icon">📅</span><span>Calendar</span></button>
       <button class="nav-item" data-tab="alerts">
-        <span class="nav-icon">🔔</span>
-        <span>Alerts</span>
+        <span class="nav-icon">🔔</span><span>Alerts</span>
         <span class="nav-badge hidden" id="alertNavBadge">0</span>
       </button>
     </nav>
 
-    <!-- Floating Action Button -->
     <button class="fab" id="fabBtn" aria-label="Add Task">+</button>
   </div>
 
-  <!-- Slide-out Navigation Drawer -->
+  <!-- Navigation Drawer -->
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
   <aside class="drawer" id="drawer">
     <div class="drawer-brand">
       <div class="brand-logo">DF</div>
       <div>
-        <div style="font-weight:700; font-size:15px;">Daily Flow</div>
-        <div style="font-size:11px; color:var(--muted);">Offline + Google Sync</div>
+        <div style="font-weight:700; font-size:15px;" id="drawerUserLabel">Daily Flow</div>
+        <div style="font-size:11px; color:var(--muted);" id="drawerRoleLabel">Personal / Employee Mode</div>
       </div>
     </div>
 
@@ -703,30 +431,39 @@
       <div class="d-stat"><small>Overdue</small><strong id="statOverdue" style="color:var(--high);">0</strong></div>
     </div>
 
+    <button class="drawer-item" id="drawerWhatsappReport">📤 Send WhatsApp EOD Report</button>
+    <button class="drawer-item" id="drawerTeamReport">📊 Manager Team Report</button>
     <button class="drawer-item" id="drawerHistory">📦 Completed History</button>
-    <button class="drawer-item" id="drawerSyncNow">🔄 Sync Now (Sheets &amp; GCal)</button>
-    <button class="drawer-item" id="drawerSyncSetup">⚙️ Google Sync Setup</button>
-    <button class="drawer-item" id="drawerNotify">🔔 Enable Desktop/App Alerts</button>
-    <button class="drawer-item" id="drawerTheme">🌓 Switch Dark / Light Theme</button>
     <div class="drawer-sep"></div>
-    <button class="drawer-item" id="exportCsvBtn">⬇️ Export CSV (Sheets)</button>
-    <button class="drawer-item" id="exportIcsBtn">⬇️ Export .ICS (Calendar)</button>
+    <button class="drawer-item" id="drawerSyncNow">🔄 Sync Now (Sheets &amp; GCal)</button>
+    <button class="drawer-item" id="drawerSyncSetup">⚙️ Employee &amp; Sync Setup</button>
+    <button class="drawer-item" id="drawerScanQr">📷 Scan / Join Team QR</button>
+    <button class="drawer-item" id="drawerShareQr">🔗 Share Setup QR (Manager)</button>
+    <div class="drawer-sep"></div>
+    <button class="drawer-item" id="drawerNotify">🔔 Enable Offline Notifications</button>
+    <button class="drawer-item" id="drawerTheme">🌓 Switch Dark / Light Theme</button>
+    <button class="drawer-item" id="exportCsvBtn">⬇️ Export CSV</button>
+    <button class="drawer-item" id="exportIcsBtn">⬇️ Export .ICS</button>
     <button class="drawer-item" id="exportJsonBtn">⬇️ Backup JSON</button>
   </aside>
 
-  <!-- Add / Edit Task Bottom Sheet -->
+  <!-- Add / Edit Task Sheet -->
   <div class="sheet-backdrop" id="taskModal">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-head">
         <h3 id="taskModalTitle">New Task</h3>
-        <button class="mini-btn" onclick="closeSheet('taskModal')">✕</button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" class="mini-btn" id="voiceLangBtn" title="Switch Voice Language">EN/हिं: EN</button>
+          <button type="button" class="mini-btn" id="modalMicBtn">🎤 Speak</button>
+          <button class="mini-btn" onclick="closeSheet('taskModal')">✕</button>
+        </div>
       </div>
       <form id="taskForm" class="form-grid">
         <input type="hidden" id="taskId" />
         <div>
           <label for="taskTitle">Task Title *</label>
-          <input id="taskTitle" required placeholder="e.g., Client report भेजनी है" />
+          <input id="taskTitle" required placeholder="e.g., Client visit / रिपोर्ट भेजना" />
         </div>
         <div>
           <label for="taskDesc">Notes</label>
@@ -760,9 +497,30 @@
             <input type="time" id="taskDueTime" />
           </div>
         </div>
-        <div>
-          <label for="taskTag">Tag</label>
-          <input id="taskTag" placeholder="Work, Personal, Health..." />
+        <div class="form-row">
+          <div>
+            <label for="taskRepeat">Repeat (Recurring)</label>
+            <select id="taskRepeat">
+              <option value="none">No Repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays (Mon-Fri)</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskAssignedTo">Assign To (Employee)</label>
+            <input id="taskAssignedTo" placeholder="Self / Rahul / ALL" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="taskTag">Tag</label>
+            <input id="taskTag" placeholder="Sales, Field, Ops..." />
+          </div>
+          <div>
+            <label for="taskCompletionNote">Completion Note</label>
+            <input id="taskCompletionNote" placeholder="Filled when Done" />
+          </div>
         </div>
         <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px;">
           <button type="button" class="btn btn-danger hidden" id="deleteFromModalBtn">Delete</button>
@@ -775,20 +533,53 @@
     </div>
   </div>
 
-  <!-- Sync Setup Bottom Sheet -->
+  <!-- Completion Note Prompt Sheet -->
+  <div class="sheet-backdrop" id="completeModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>✅ Mark Task Done</h3>
+        <button class="mini-btn" onclick="closeSheet('completeModal')">✕</button>
+      </div>
+      <div class="form-grid">
+        <input type="hidden" id="completeTaskId" />
+        <p id="completeTaskLabel" style="font-size:13px; font-weight:700;"></p>
+        <div>
+          <label for="completeNoteInput">Completion Note / Proof (Optional)</label>
+          <input id="completeNoteInput" placeholder="e.g., Invoice sent, client approved" />
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn" id="skipCompleteNoteBtn">Skip Note</button>
+          <button type="button" class="btn btn-success" id="saveCompleteNoteBtn">Save Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Employee & Sync Setup Sheet -->
   <div class="sheet-backdrop" id="settingsModal">
     <div class="sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-head">
-        <h3>Google Sync Setup</h3>
+        <h3>Employee &amp; Google Sync Setup</h3>
         <button class="mini-btn" onclick="closeSheet('settingsModal')">✕</button>
       </div>
       <div class="form-grid">
-        <p style="font-size:12px; color:var(--muted); line-height:1.45;">
-          Paste your Google Apps Script Web App URL &amp; Secret Token to sync tasks with Google Sheets and Google Calendar.
-        </p>
+        <div class="form-row">
+          <div>
+            <label for="employeeNameInput">Your Name / ID</label>
+            <input id="employeeNameInput" placeholder="e.g., Rahul - Sales" />
+          </div>
+          <div>
+            <label for="roleSelect">Mode</label>
+            <select id="roleSelect">
+              <option value="employee">Employee (My Tasks)</option>
+              <option value="manager">Manager (All Team)</option>
+            </select>
+          </div>
+        </div>
         <div>
-          <label for="syncUrl">Web App URL</label>
+          <label for="syncUrl">Google Apps Script Web App URL</label>
           <input id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
         <div>
@@ -799,10 +590,52 @@
           <input type="checkbox" id="autoSync" style="width:auto;" />
           <label for="autoSync" style="margin:0;">Auto-sync when online</label>
         </div>
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-          <button type="button" class="btn" onclick="closeSheet('settingsModal')">Cancel</button>
-          <button type="button" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:4px;">
+          <button type="button" class="btn" id="openJoinFromSettingsBtn">📷 Scan / Paste QR</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn" onclick="closeSheet('settingsModal')">Cancel</button>
+            <button type="button" class="btn btn-primary" id="saveSettingsBtn">Save</button>
+          </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manager Share QR Sheet -->
+  <div class="sheet-backdrop" id="shareQrModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>🔗 Share Team Sync QR</h3>
+        <button class="mini-btn" onclick="closeSheet('shareQrModal')">✕</button>
+      </div>
+      <div class="form-grid" style="text-align:center;">
+        <p style="font-size:12px; color:var(--muted);">
+          Employee अपने फ़ोन में यह QR स्कैन करे या नीचे का Setup Code पेस्ट करे — Sheet तुरंत जुड़ जाएगी!
+        </p>
+        <div class="qr-box"><canvas id="shareQrCanvas"></canvas></div>
+        <input id="shareCodeBox" readonly style="font-size:11px; text-align:center;" />
+        <button type="button" class="btn btn-primary" id="copyShareCodeBtn">📋 Copy Setup Code</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Employee Scan / Paste QR Sheet -->
+  <div class="sheet-backdrop" id="scanQrModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <h3>📷 Join Team via QR / Code</h3>
+        <button class="mini-btn" id="closeScanModalBtn">✕</button>
+      </div>
+      <div class="form-grid">
+        <video id="qrVideo" playsinline autoplay muted class="hidden"></video>
+        <button type="button" class="btn" id="startCameraQrBtn">📷 Start Camera Scanner</button>
+        <div>
+          <label for="pasteSetupCode">Or Paste Setup Code (DFSYNC1:...)</label>
+          <input id="pasteSetupCode" placeholder="DFSYNC1:..." />
+        </div>
+        <button type="button" class="btn btn-primary" id="applySetupCodeBtn">Connect Now</button>
       </div>
     </div>
   </div>
@@ -814,19 +647,23 @@
 
     let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let deletedIds = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
-    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"syncUrl":"","syncToken":"","autoSync":false,"theme":"dark"}');
+    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"syncUrl":"","syncToken":"","autoSync":false,"theme":"dark","employeeName":"","role":"manager"}');
+    if (!settings.role) settings.role = 'manager';
 
     let activeTab = 'board';
     let activeCol = 'todo';
     let activeFilter = 'ALL';
     let calCursor = new Date();
     let selectedDate = toYMD(new Date());
+    let voiceLang = 'en-IN';
+    let qrStream = null;
+    let qrTimer = null;
 
     if (tasks.length === 0 && !localStorage.getItem('daily_flow_initialized')) {
       const today = toYMD(new Date());
       tasks = [
-        { id: uid(), title: 'Morning Plan & Top 3 Priorities', desc: 'Hold ⋮⋮ to drag me to Doing or Done!', status: 'todo', priority: 'High', dueDate: today, dueTime: '09:30', tag: 'Daily', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' },
-        { id: uid(), title: 'Connect Google Sync', desc: 'Open ☰ Menu → Google Sync Setup', status: 'inprogress', priority: 'Medium', dueDate: today, dueTime: '18:00', tag: 'Setup', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' }
+        { id: uid(), title: 'Morning Standup & Top 3 Priorities', desc: 'Hold ⋮⋮ to drag me to Doing or Done!', status: 'todo', priority: 'High', dueDate: today, dueTime: '09:30', tag: 'Daily', repeat: 'daily', employee: settings.employeeName || 'Owner', assignedTo: '', completedAt: '', completionNote: '', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' },
+        { id: uid(), title: 'Setup Employee Name & Google Sync', desc: 'Open ☰ Menu → Employee & Sync Setup', status: 'inprogress', priority: 'Medium', dueDate: today, dueTime: '18:00', tag: 'Setup', repeat: 'none', employee: settings.employeeName || 'Owner', assignedTo: '', completedAt: '', completionNote: '', updatedAt: new Date().toISOString(), syncStatus: 'pending', gcalEventId: '' }
       ];
       localStorage.setItem('daily_flow_initialized', '1');
       saveState();
@@ -834,13 +671,20 @@
 
     function uid() { return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }
     function toYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function nowStamp() { const d = new Date(); return `${toYMD(d)} ${d.toTimeString().slice(0,5)}`; }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function hashInt(str) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+      return Math.abs(h) % 2147483000 || 1;
+    }
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
       localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       updateSyncBadge();
+      updateDrawerProfile();
     }
 
     function toast(msg) {
@@ -850,6 +694,11 @@
       el.textContent = msg;
       document.body.appendChild(el);
       setTimeout(() => el.remove(), 3000);
+    }
+
+    function updateDrawerProfile() {
+      document.getElementById('drawerUserLabel').textContent = settings.employeeName || 'Daily Flow';
+      document.getElementById('drawerRoleLabel').textContent = settings.role === 'manager' ? 'Manager Mode (All Team)' : 'Employee Mode';
     }
 
     function isOverdue(t) {
@@ -862,8 +711,101 @@
     function isDueToday(t) { return t.dueDate === toYMD(new Date()) && t.status !== 'done'; }
     function isArchivedDone(t) {
       if (t.status !== 'done') return false;
-      const doneDay = t.completedDate || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
+      const doneDay = t.completedDate || (t.completedAt ? t.completedAt.slice(0, 10) : '') || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
       return Boolean(doneDay && doneDay < toYMD(new Date()));
+    }
+
+    // Feature 8: Recurring / Daily Repeat Tasks Rollover
+    function processRecurringTasks() {
+      const today = toYMD(new Date());
+      const dayOfWeek = new Date().getDay(); // 0=Sun, 6=Sat
+      let changed = false;
+
+      tasks.forEach(t => {
+        if (!t.repeat || t.repeat === 'none') return;
+        if (t.status !== 'done') return;
+        const doneDay = t.completedDate || (t.completedAt ? t.completedAt.slice(0, 10) : '') || (t.updatedAt ? t.updatedAt.slice(0, 10) : '');
+        if (!doneDay || doneDay >= today) return;
+        if (t.repeatSpawnedDate === today) return;
+
+        let shouldSpawn = false;
+        if (t.repeat === 'daily') shouldSpawn = true;
+        else if (t.repeat === 'weekdays' && dayOfWeek >= 1 && dayOfWeek <= 5) shouldSpawn = true;
+        else if (t.repeat === 'weekly') {
+          const diffDays = Math.round((new Date(today) - new Date(doneDay)) / 86400000);
+          if (diffDays >= 7) shouldSpawn = true;
+        }
+
+        if (shouldSpawn) {
+          t.repeatSpawnedDate = today;
+          const clone = {
+            ...t,
+            id: uid(),
+            status: 'todo',
+            dueDate: today,
+            completedAt: '',
+            completedDate: '',
+            completionNote: '',
+            repeatSpawnedDate: '',
+            gcalEventId: '',
+            updatedAt: new Date().toISOString(),
+            syncStatus: 'pending'
+          };
+          tasks.unshift(clone);
+          scheduleTaskNotification(clone);
+          changed = true;
+        }
+      });
+
+      if (changed) saveState();
+    }
+
+    // Feature 7: Native Offline Local Notifications (@capacitor/local-notifications)
+    async function requestNativeNotifyPermission() {
+      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+      if (LN) {
+        try {
+          const perm = await LN.requestPermissions();
+          if (LN.createChannel) {
+            await LN.createChannel({ id: 'daily_flow_reminders', name: 'Task Reminders', importance: 4, sound: 'default' });
+          }
+          toast(perm.display === 'granted' ? 'Native offline alerts enabled!' : 'Notification permission denied');
+          return perm.display === 'granted';
+        } catch (e) { toast('Notification setup error'); }
+      } else if ('Notification' in window) {
+        const p = await Notification.requestPermission();
+        toast(p === 'granted' ? 'Browser alerts enabled!' : 'Notifications blocked');
+        return p === 'granted';
+      }
+      return false;
+    }
+
+    async function scheduleTaskNotification(task) {
+      if (!task.dueDate || !task.dueTime || task.status === 'done') return;
+      const fireAt = new Date(`${task.dueDate}T${task.dueTime}:00`);
+      if (isNaN(fireAt.getTime()) || fireAt.getTime() <= Date.now()) return;
+
+      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+      if (LN) {
+        try {
+          await LN.schedule({
+            notifications: [{
+              id: hashInt(task.id),
+              title: `⏰ ${task.title}`,
+              body: task.desc || `Priority: ${task.priority}`,
+              schedule: { at: fireAt, allowWhileIdle: true },
+              channelId: 'daily_flow_reminders'
+            }]
+          });
+        } catch (e) { console.warn('LocalNotification schedule failed', e); }
+      }
+    }
+
+    async function cancelTaskNotification(taskId) {
+      const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+      if (LN) {
+        try { await LN.cancel({ notifications: [{ id: hashInt(taskId) }] }); } catch (e) {}
+      }
     }
 
     function renderStats() {
@@ -885,6 +827,7 @@
 
     function renderBoard() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const myName = (settings.employeeName || '').trim().toLowerCase();
       const counts = { todo: 0, inprogress: 0, done: 0 };
       tasks.forEach(t => {
         if (t.status === 'done' && isArchivedDone(t)) return;
@@ -897,20 +840,20 @@
       const list = tasks.filter(t => {
         if (t.status !== activeCol) return false;
         if (t.status === 'done' && isArchivedDone(t)) return false;
-        if (q && !(t.title.toLowerCase().includes(q) || (t.desc||'').toLowerCase().includes(q) || (t.tag||'').toLowerCase().includes(q))) return false;
+        if (q && !(t.title.toLowerCase().includes(q) || (t.desc||'').toLowerCase().includes(q) || (t.tag||'').toLowerCase().includes(q) || (t.employee||'').toLowerCase().includes(q) || (t.assignedTo||'').toLowerCase().includes(q))) return false;
         if (activeFilter === 'TODAY' && !isDueToday(t)) return false;
         if (activeFilter === 'OVERDUE' && !isOverdue(t)) return false;
         if (activeFilter === 'HIGH' && t.priority !== 'High') return false;
+        if (activeFilter === 'MINE' && myName && !(String(t.assignedTo||'').toLowerCase() === myName || String(t.employee||'').toLowerCase() === myName)) return false;
         return true;
       });
 
       const container = document.getElementById('boardTaskList');
       container.innerHTML = '';
       if (list.length === 0) {
-        container.innerHTML = `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No tasks here. Tap <b>+</b> to add one!</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No tasks here. Tap <b>+</b> or <b>🎤</b> to add one!</div>`;
         return;
       }
-
       list.forEach(t => container.appendChild(createTaskCard(t)));
     }
 
@@ -924,16 +867,24 @@
       const nextCol = t.status === 'todo' ? 'inprogress' : t.status === 'inprogress' ? 'done' : null;
       const prevCol = t.status === 'done' ? 'inprogress' : t.status === 'inprogress' ? 'todo' : null;
 
+      const assignBadge = t.assignedTo ? `<span class="pill-tag">📌 ${escapeHtml(t.assignedTo)}</span>` : (t.employee ? `<span class="pill-tag">👤 ${escapeHtml(t.employee)}</span>` : '');
+      const repeatBadge = t.repeat && t.repeat !== 'none' ? `<span class="pill-tag">🔁 ${t.repeat}</span>` : '';
+
       card.innerHTML = `
         <div class="card-row">
           <div class="drag-handle" title="Drag to column tab">⋮⋮</div>
           <div class="card-body">
             <div class="card-top">
-              <span class="prio prio-${t.priority}">${t.priority}</span>
+              <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                <span class="prio prio-${t.priority}">${t.priority}</span>
+                ${assignBadge}
+                ${repeatBadge}
+              </div>
               <span style="font-size:11px; color:var(--muted);">${t.tag ? '#' + escapeHtml(t.tag) : ''} ${t.syncStatus === 'synced' ? '☁️' : '⏳'}</span>
             </div>
             <div class="card-title">${escapeHtml(t.title)}</div>
             ${t.desc ? `<div class="card-desc">${escapeHtml(t.desc)}</div>` : ''}
+            ${t.completionNote ? `<div class="card-note">✓ ${escapeHtml(t.completionNote)}${t.completedAt ? ' (' + t.completedAt + ')' : ''}</div>` : ''}
             <div class="card-footer">
               <span>${t.dueDate ? `📅 ${t.dueDate}${t.dueTime ? ' ' + t.dueTime : ''}` : 'No date'}</span>
               <div class="mini-actions">
@@ -950,13 +901,10 @@
       return card;
     }
 
-    // Real Mobile Touch Drag-to-Tab + Horizontal Swipe
     function attachTouchDragAndSwipe(card, task) {
       const handle = card.querySelector('.drag-handle');
-      let ghost = null;
-      let startX = 0, startY = 0, dragging = false;
+      let ghost = null, startX = 0, startY = 0, dragging = false;
 
-      // 1) Drag handle -> drop on column tabs
       handle.addEventListener('pointerdown', e => {
         e.preventDefault();
         dragging = true;
@@ -981,7 +929,7 @@
         });
       });
 
-      const endDrag = e => {
+      const endDrag = () => {
         if (!dragging) return;
         dragging = false;
         card.style.opacity = '1';
@@ -991,19 +939,14 @@
           tab.classList.remove('drop-hover');
         });
         if (ghost) { ghost.remove(); ghost = null; }
-        if (targetCol && targetCol !== task.status) {
-          moveTask(task.id, targetCol);
-          toast(`Moved to ${targetCol === 'inprogress' ? 'Doing' : targetCol.toUpperCase()}`);
-        }
+        if (targetCol && targetCol !== task.status) moveTask(task.id, targetCol);
       };
       handle.addEventListener('pointerup', endDrag);
       handle.addEventListener('pointercancel', endDrag);
 
-      // 2) Horizontal Swipe on card body
       card.addEventListener('touchstart', e => {
         if (e.target.closest('.drag-handle') || e.target.closest('button')) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX; startY = e.touches[0].clientY;
       }, { passive: true });
 
       card.addEventListener('touchmove', e => {
@@ -1024,10 +967,10 @@
         if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           if (dx > 0) {
             const next = task.status === 'todo' ? 'inprogress' : task.status === 'inprogress' ? 'done' : null;
-            if (next) { moveTask(task.id, next); toast(`Moved → ${next === 'inprogress' ? 'Doing' : 'Done'}`); }
+            if (next) moveTask(task.id, next);
           } else {
             const prev = task.status === 'done' ? 'inprogress' : task.status === 'inprogress' ? 'todo' : null;
-            if (prev) { moveTask(task.id, prev); toast(`Moved ← ${prev === 'inprogress' ? 'Doing' : 'To Do'}`); }
+            if (prev) moveTask(task.id, prev);
           }
         }
       });
@@ -1041,10 +984,7 @@
       const grid = document.getElementById('calGrid');
       grid.innerHTML = '';
       ['S','M','T','W','T','F','S'].forEach(w => {
-        const d = document.createElement('div');
-        d.className = 'cal-w';
-        d.textContent = w;
-        grid.appendChild(d);
+        const d = document.createElement('div'); d.className = 'cal-w'; d.textContent = w; grid.appendChild(d);
       });
 
       const first = new Date(y, m, 1).getDay();
@@ -1052,9 +992,7 @@
       const todayStr = toYMD(new Date());
 
       for (let i = 0; i < first; i++) {
-        const empty = document.createElement('div');
-        empty.className = 'cal-d empty';
-        grid.appendChild(empty);
+        const empty = document.createElement('div'); empty.className = 'cal-d empty'; grid.appendChild(empty);
       }
 
       for (let day = 1; day <= days; day++) {
@@ -1063,7 +1001,6 @@
         const cell = document.createElement('div');
         cell.className = `cal-d ${dateStr === todayStr ? 'today' : ''} ${dateStr === selectedDate ? 'selected' : ''}`;
         cell.onclick = () => { selectedDate = dateStr; renderCalendar(); };
-
         const dotsHtml = dayTasks.slice(0, 3).map(t => `<span class="cal-dot ${t.status === 'done' ? 'done' : t.priority === 'High' ? 'high' : ''}"></span>`).join('');
         cell.innerHTML = `<span>${day}</span><div class="cal-dots">${dotsHtml}</div>`;
         grid.appendChild(cell);
@@ -1079,15 +1016,56 @@
     function renderAlerts() {
       const urgent = tasks.filter(t => isOverdue(t) || isDueToday(t));
       const box = document.getElementById('alertsList');
-      box.innerHTML = urgent.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">🎉 All caught up! No overdue or due-today tasks.</div>`;
+      box.innerHTML = urgent.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">🎉 All caught up!</div>`;
       urgent.forEach(t => box.appendChild(createTaskCard(t)));
     }
 
     function renderHistory() {
       const archived = tasks.filter(isArchivedDone);
       const box = document.getElementById('historyList');
-      box.innerHTML = archived.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No archived tasks from previous days yet.</div>`;
+      box.innerHTML = archived.length ? '' : `<div style="text-align:center; padding:36px 12px; color:var(--muted); font-size:13px;">No archived tasks yet.</div>`;
       archived.forEach(t => box.appendChild(createTaskCard(t)));
+    }
+
+    // Feature 5: Manager Team Summary Report View
+    function renderTeamReport() {
+      const today = toYMD(new Date());
+      const stats = {};
+      tasks.forEach(t => {
+        const person = String(t.assignedTo || t.employee || 'Unassigned').trim() || 'Unassigned';
+        if (!stats[person]) stats[person] = { total: 0, pending: 0, doneToday: 0, overdue: 0 };
+        stats[person].total++;
+        if (t.status === 'done') {
+          if ((t.completedDate || String(t.completedAt||'').slice(0,10) || String(t.updatedAt||'').slice(0,10)) === today) {
+            stats[person].doneToday++;
+          }
+        } else {
+          stats[person].pending++;
+          if (isOverdue(t)) stats[person].overdue++;
+        }
+      });
+
+      const box = document.getElementById('teamList');
+      const names = Object.keys(stats).sort();
+      box.innerHTML = names.length ? '' : `<div style="text-align:center; padding:36px; color:var(--muted);">No team data yet.</div>`;
+      names.forEach(name => {
+        const s = stats[name];
+        const card = document.createElement('div');
+        card.className = 'team-card';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>👤 ${escapeHtml(name)}</strong>
+            <span style="font-size:11px; color:var(--muted);">${s.total} total tasks</span>
+          </div>
+          <div class="team-grid">
+            <div class="team-metric"><small>Pending</small><strong style="color:var(--progress);">${s.pending}</strong></div>
+            <div class="team-metric"><small>Done Today</small><strong style="color:var(--done);">${s.doneToday}</strong></div>
+            <div class="team-metric"><small>Overdue</small><strong style="color:var(--high);">${s.overdue}</strong></div>
+            <div class="team-metric"><small>Total</small><strong>${s.total}</strong></div>
+          </div>
+        `;
+        box.appendChild(card);
+      });
     }
 
     function renderAll() {
@@ -1096,19 +1074,51 @@
       if (activeTab === 'calendar') renderCalendar();
       if (activeTab === 'alerts') renderAlerts();
       if (activeTab === 'history') renderHistory();
+      if (activeTab === 'team') renderTeamReport();
     }
 
+    // Feature 4: Completion Note & Timestamp when marking Done
     function moveTask(id, status) {
       const t = tasks.find(x => x.id === id);
       if (!t || t.status === status) return;
+      if (status === 'done') {
+        document.getElementById('completeTaskId').value = t.id;
+        document.getElementById('completeTaskLabel').textContent = t.title;
+        document.getElementById('completeNoteInput').value = t.completionNote || '';
+        openSheet('completeModal');
+        return;
+      }
       t.status = status;
-      t.completedDate = status === 'done' ? toYMD(new Date()) : '';
+      t.completedDate = '';
+      t.completedAt = '';
       t.updatedAt = new Date().toISOString();
       t.syncStatus = 'pending';
+      scheduleTaskNotification(t);
       saveState();
       renderAll();
+      toast(`Moved to ${status === 'inprogress' ? 'Doing' : 'To Do'}`);
       maybeAutoSync();
     }
+
+    function finalizeDone(withNote) {
+      const id = document.getElementById('completeTaskId').value;
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      t.status = 'done';
+      t.completedDate = toYMD(new Date());
+      t.completedAt = nowStamp();
+      t.completionNote = withNote ? document.getElementById('completeNoteInput').value.trim() : (t.completionNote || '');
+      t.updatedAt = new Date().toISOString();
+      t.syncStatus = 'pending';
+      cancelTaskNotification(t.id);
+      saveState();
+      closeSheet('completeModal');
+      renderAll();
+      toast('✅ Task completed!');
+      maybeAutoSync();
+    }
+    document.getElementById('saveCompleteNoteBtn').onclick = () => finalizeDone(true);
+    document.getElementById('skipCompleteNoteBtn').onclick = () => finalizeDone(false);
 
     function openNewTask(defaultDate = '') {
       document.getElementById('taskModalTitle').textContent = 'New Task';
@@ -1116,6 +1126,7 @@
       document.getElementById('taskId').value = '';
       document.getElementById('taskStatus').value = activeTab === 'board' ? activeCol : 'todo';
       document.getElementById('taskDueDate').value = defaultDate || toYMD(new Date());
+      document.getElementById('taskRepeat').value = 'none';
       document.getElementById('deleteFromModalBtn').classList.add('hidden');
       openSheet('taskModal');
     }
@@ -1131,7 +1142,10 @@
       document.getElementById('taskPriority').value = t.priority;
       document.getElementById('taskDueDate').value = t.dueDate || '';
       document.getElementById('taskDueTime').value = t.dueTime || '';
+      document.getElementById('taskRepeat').value = t.repeat || 'none';
+      document.getElementById('taskAssignedTo').value = t.assignedTo || '';
       document.getElementById('taskTag').value = t.tag || '';
+      document.getElementById('taskCompletionNote').value = t.completionNote || '';
       document.getElementById('deleteFromModalBtn').classList.remove('hidden');
       openSheet('taskModal');
     }
@@ -1142,6 +1156,7 @@
       const t = tasks.find(x => x.id === id);
       deletedIds.push(t && t.gcalEventId ? { id, gcalEventId: t.gcalEventId } : { id });
       tasks = tasks.filter(x => x.id !== id);
+      cancelTaskNotification(id);
       saveState();
       closeSheet('taskModal');
       renderAll();
@@ -1152,27 +1167,39 @@
     document.getElementById('taskForm').addEventListener('submit', e => {
       e.preventDefault();
       const id = document.getElementById('taskId').value;
+      const status = document.getElementById('taskStatus').value;
       const data = {
         title: document.getElementById('taskTitle').value.trim(),
         desc: document.getElementById('taskDesc').value.trim(),
-        status: document.getElementById('taskStatus').value,
+        status,
         priority: document.getElementById('taskPriority').value,
         dueDate: document.getElementById('taskDueDate').value,
         dueTime: document.getElementById('taskDueTime').value,
+        repeat: document.getElementById('taskRepeat').value,
+        assignedTo: document.getElementById('taskAssignedTo').value.trim(),
         tag: document.getElementById('taskTag').value.trim(),
-        completedDate: document.getElementById('taskStatus').value === 'done' ? toYMD(new Date()) : '',
+        completionNote: document.getElementById('taskCompletionNote').value.trim(),
+        completedDate: status === 'done' ? toYMD(new Date()) : '',
+        completedAt: status === 'done' ? nowStamp() : '',
         updatedAt: new Date().toISOString(),
         syncStatus: 'pending'
       };
       if (!data.title) return;
+      let savedTask;
       if (id) {
         const idx = tasks.findIndex(x => x.id === id);
-        if (idx !== -1) tasks[idx] = { ...tasks[idx], ...data };
+        if (idx !== -1) {
+          tasks[idx] = { ...tasks[idx], ...data };
+          savedTask = tasks[idx];
+        }
         toast('Task updated');
       } else {
-        tasks.unshift({ id: uid(), gcalEventId: '', ...data });
+        savedTask = { id: uid(), gcalEventId: '', employee: settings.employeeName || 'Owner', ...data };
+        tasks.unshift(savedTask);
         toast('Task added');
       }
+      if (savedTask.status === 'done') cancelTaskNotification(savedTask.id);
+      else scheduleTaskNotification(savedTask);
       saveState();
       closeSheet('taskModal');
       renderAll();
@@ -1182,7 +1209,164 @@
     function openSheet(id) { document.getElementById(id).classList.add('open'); }
     function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
 
-    // Drawer Controls
+    // Feature 9: Voice-to-Task
+    function startVoiceInput(onText) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        toast('Voice input not supported on this device/browser.');
+        return;
+      }
+      const rec = new SR();
+      rec.lang = voiceLang;
+      rec.interimResults = false;
+      toast(`🎤 Listening (${voiceLang === 'hi-IN' ? 'Hindi' : 'English'})...`);
+      rec.onresult = ev => {
+        const txt = ev.results[0][0].transcript.trim();
+        if (txt) onText(txt);
+      };
+      rec.onerror = err => toast('Mic error: ' + err.error);
+      rec.start();
+    }
+
+    document.getElementById('voiceLangBtn').onclick = () => {
+      voiceLang = voiceLang === 'en-IN' ? 'hi-IN' : 'en-IN';
+      document.getElementById('voiceLangBtn').textContent = `EN/हिं: ${voiceLang === 'hi-IN' ? 'हिं' : 'EN'}`;
+    };
+    document.getElementById('modalMicBtn').onclick = () => {
+      startVoiceInput(txt => { document.getElementById('taskTitle').value = txt; toast('Captured: ' + txt); });
+    };
+    document.getElementById('quickMicBtn').onclick = () => {
+      startVoiceInput(txt => {
+        openNewTask();
+        document.getElementById('taskTitle').value = txt;
+      });
+    };
+
+    // Feature 6: 1-Tap WhatsApp EOD Report
+    document.getElementById('drawerWhatsappReport').onclick = () => {
+      toggleDrawer(false);
+      const today = toYMD(new Date());
+      const doneToday = tasks.filter(t => t.status === 'done' && !isArchivedDone(t));
+      const doing = tasks.filter(t => t.status === 'inprogress');
+      const todo = tasks.filter(t => t.status === 'todo');
+      const emp = settings.employeeName || 'Daily Flow';
+
+      const lines = [
+        `📋 *Daily Work Report — ${emp}*`,
+        `📅 Date: ${today}`,
+        '',
+        `✅ *Completed Today (${doneToday.length}):*`,
+        ...(doneToday.length ? doneToday.map(t => `• ${t.title}${t.completionNote ? ' (' + t.completionNote + ')' : ''}`) : ['• None']),
+        '',
+        `⏳ *In Progress (${doing.length}):*`,
+        ...(doing.length ? doing.map(t => `• ${t.title}`) : ['• None']),
+        '',
+        `📌 *Pending To Do (${todo.length}):*`,
+        ...(todo.length ? todo.slice(0, 10).map(t => `• ${t.title}`) : ['• None'])
+      ];
+      const msg = lines.join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      toast('Report ready for WhatsApp & copied!');
+    };
+
+    // Feature 2: QR Code Share & Scan/Paste Onboarding
+    function buildSetupCode() {
+      const payload = { syncUrl: settings.syncUrl || '', syncToken: settings.syncToken || '' };
+      return 'DFSYNC1:' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    }
+
+    function applySetupCode(raw) {
+      const code = String(raw || '').trim();
+      if (!code.startsWith('DFSYNC1:')) { toast('Invalid Setup Code'); return false; }
+      try {
+        const json = JSON.parse(decodeURIComponent(escape(atob(code.slice(8)))));
+        settings.syncUrl = json.syncUrl || '';
+        settings.syncToken = json.syncToken || '';
+        settings.role = 'employee';
+        saveState();
+        toast('✅ Team Sheet Connected!');
+        return true;
+      } catch (e) { toast('Invalid QR / Setup Code'); return false; }
+    }
+
+    document.getElementById('drawerShareQr').onclick = () => {
+      toggleDrawer(false);
+      if (!settings.syncUrl) { toast('First set Web App URL in Sync Setup'); return; }
+      const code = buildSetupCode();
+      document.getElementById('shareCodeBox').value = code;
+      const canvas = document.getElementById('shareQrCanvas');
+      if (window.qrcode) {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(code);
+        qr.make();
+        const size = 200;
+        const count = qr.getModuleCount();
+        const cell = size / count;
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#0f172a';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) ctx.fillRect(Math.floor(c * cell), Math.floor(r * cell), Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+      openSheet('shareQrModal');
+    };
+
+    document.getElementById('copyShareCodeBtn').onclick = () => {
+      const val = document.getElementById('shareCodeBox').value;
+      if (navigator.clipboard) navigator.clipboard.writeText(val);
+      toast('Setup Code copied!');
+    };
+
+    function stopQrScanner() {
+      if (qrTimer) { clearInterval(qrTimer); qrTimer = null; }
+      if (qrStream) { qrStream.getTracks().forEach(tr => tr.stop()); qrStream = null; }
+      document.getElementById('qrVideo').classList.add('hidden');
+    }
+
+    document.getElementById('drawerScanQr').onclick = () => { toggleDrawer(false); openSheet('scanQrModal'); };
+    document.getElementById('openJoinFromSettingsBtn').onclick = () => { closeSheet('settingsModal'); openSheet('scanQrModal'); };
+    document.getElementById('closeScanModalBtn').onclick = () => { stopQrScanner(); closeSheet('scanQrModal'); };
+
+    document.getElementById('startCameraQrBtn').onclick = async () => {
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+        toast('Camera QR unavailable here — paste the DFSYNC1 code below.');
+        return;
+      }
+      try {
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const vid = document.getElementById('qrVideo');
+        vid.srcObject = qrStream;
+        vid.classList.remove('hidden');
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        qrTimer = setInterval(async () => {
+          try {
+            const codes = await detector.detect(vid);
+            if (codes.length && applySetupCode(codes[0].rawValue)) {
+              stopQrScanner();
+              closeSheet('scanQrModal');
+              syncWithGoogle(false);
+            }
+          } catch (e) {}
+        }, 450);
+      } catch (err) {
+        toast('Camera permission denied — paste code below.');
+      }
+    };
+
+    document.getElementById('applySetupCodeBtn').onclick = () => {
+      if (applySetupCode(document.getElementById('pasteSetupCode').value)) {
+        stopQrScanner();
+        closeSheet('scanQrModal');
+        syncWithGoogle(false);
+      }
+    };
+
+    // Drawer & Navigation
     function toggleDrawer(open) {
       document.getElementById('drawer').classList.toggle('open', open);
       document.getElementById('drawerBackdrop').classList.toggle('open', open);
@@ -1197,17 +1381,16 @@
       document.getElementById('calendarView').classList.toggle('hidden', tabName !== 'calendar');
       document.getElementById('alertsView').classList.toggle('hidden', tabName !== 'alerts');
       document.getElementById('historyView').classList.toggle('hidden', tabName !== 'history');
+      document.getElementById('teamView').classList.toggle('hidden', tabName !== 'team');
       renderAll();
     }
 
-    // Navigation Tabs
-    document.querySelectorAll('.nav-item').forEach(btn => {
-      btn.onclick = () => switchTab(btn.dataset.tab);
-    });
+    document.querySelectorAll('.nav-item').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
     document.getElementById('drawerHistory').onclick = () => { toggleDrawer(false); switchTab('history'); };
-    document.getElementById('backToBoardBtn').onclick = () => switchTab('board');
+    document.getElementById('drawerTeamReport').onclick = () => { toggleDrawer(false); switchTab('team'); };
+    document.getElementById('backToBoardFromHistory').onclick = () => switchTab('board');
+    document.getElementById('backToBoardFromTeam').onclick = () => switchTab('board');
 
-    // Column Tabs
     document.querySelectorAll('.col-tab').forEach(tab => {
       tab.onclick = () => {
         document.querySelectorAll('.col-tab').forEach(t => t.classList.remove('active'));
@@ -1217,7 +1400,6 @@
       };
     });
 
-    // Filter Chips
     document.querySelectorAll('.chip').forEach(ch => {
       ch.onclick = () => {
         document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -1227,7 +1409,6 @@
       };
     });
 
-    // Search
     document.getElementById('searchToggleBtn').onclick = () => {
       const sb = document.getElementById('searchBar');
       sb.classList.toggle('open');
@@ -1240,46 +1421,41 @@
     };
     document.getElementById('searchInput').oninput = renderBoard;
 
-    // Calendar Controls
     document.getElementById('calPrevBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); };
     document.getElementById('calNextBtn').onclick = () => { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); };
     document.getElementById('calTodayBtn').onclick = () => { calCursor = new Date(); selectedDate = toYMD(new Date()); renderCalendar(); };
     document.getElementById('addOnDateBtn').onclick = () => openNewTask(selectedDate);
     document.getElementById('fabBtn').onclick = () => openNewTask();
 
-    // Drawer Actions
     document.getElementById('drawerTheme').onclick = () => {
       settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
       document.body.classList.toggle('light', settings.theme === 'light');
-      saveState();
-      toggleDrawer(false);
+      saveState(); toggleDrawer(false);
     };
     document.getElementById('drawerSyncSetup').onclick = () => {
       toggleDrawer(false);
+      document.getElementById('employeeNameInput').value = settings.employeeName || '';
+      document.getElementById('roleSelect').value = settings.role || 'manager';
       document.getElementById('syncUrl').value = settings.syncUrl || '';
       document.getElementById('syncToken').value = settings.syncToken || '';
       document.getElementById('autoSync').checked = !!settings.autoSync;
       openSheet('settingsModal');
     };
     document.getElementById('saveSettingsBtn').onclick = () => {
+      settings.employeeName = document.getElementById('employeeNameInput').value.trim();
+      settings.role = document.getElementById('roleSelect').value;
       settings.syncUrl = document.getElementById('syncUrl').value.trim();
       settings.syncToken = document.getElementById('syncToken').value.trim();
       settings.autoSync = document.getElementById('autoSync').checked;
       saveState();
       closeSheet('settingsModal');
-      toast('Sync settings saved');
+      renderAll();
+      toast('Settings saved');
     };
     document.getElementById('drawerSyncNow').onclick = () => { toggleDrawer(false); syncWithGoogle(false); };
     document.getElementById('topSyncBtn').onclick = () => syncWithGoogle(false);
-    document.getElementById('drawerNotify').onclick = async () => {
-      toggleDrawer(false);
-      if ('Notification' in window) {
-        const p = await Notification.requestPermission();
-        toast(p === 'granted' ? 'Alerts enabled!' : 'Notifications blocked');
-      }
-    };
+    document.getElementById('drawerNotify').onclick = () => { toggleDrawer(false); requestNativeNotifyPermission(); };
 
-    // Sync Logic
     function updateSyncBadge() {
       const dot = document.getElementById('syncDot');
       const txt = document.getElementById('syncText');
@@ -1293,10 +1469,7 @@
 
     async function syncWithGoogle(silent) {
       if (!settings.syncUrl) {
-        if (!silent) {
-          document.getElementById('syncUrl').value = '';
-          openSheet('settingsModal');
-        }
+        if (!silent) document.getElementById('drawerSyncSetup').click();
         toast('Add Apps Script URL in Sync Setup');
         return;
       }
@@ -1306,30 +1479,37 @@
         const res = await fetch(settings.syncUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: settings.syncToken || '', tasks, deletedIds })
+          body: JSON.stringify({
+            token: settings.syncToken || '',
+            employee: settings.employeeName || '',
+            role: settings.role || 'manager',
+            tasks,
+            deletedIds
+          })
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Sync failed');
-        if (Array.isArray(data.tasks)) tasks = data.tasks.map(t => ({ ...t, syncStatus: 'synced' }));
-        else tasks = tasks.map(t => ({ ...t, syncStatus: 'synced' }));
+        if (Array.isArray(data.tasks)) {
+          tasks = data.tasks.map(t => ({ ...t, syncStatus: 'synced' }));
+          tasks.forEach(t => { if (t.status !== 'done') scheduleTaskNotification(t); });
+        } else {
+          tasks = tasks.map(t => ({ ...t, syncStatus: 'synced' }));
+        }
         deletedIds = [];
         saveState();
+        processRecurringTasks();
         renderAll();
         toast('✅ Synced with Sheets & Calendar!');
-      } catch (err) {
-        toast('❌ ' + err.message);
-      }
+      } catch (err) { toast('❌ ' + err.message); }
     }
 
-    // Exports
     function downloadFile(name, content, mime) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([content], { type: mime }));
-      a.download = name;
-      a.click();
+      a.download = name; a.click();
     }
     document.getElementById('exportCsvBtn').onclick = () => {
-      const h = ['ID','Title','Description','Status','Priority','DueDate','DueTime','Tag','UpdatedAt'];
+      const h = ['ID','Title','Description','Status','Priority','DueDate','DueTime','Tag','Employee','AssignedTo','CompletedAt','CompletionNote','Repeat','UpdatedAt'];
       const rows = tasks.map(t => h.map(k => `"${String(t[k[0].toLowerCase()+k.slice(1)]||'').replace(/"/g,'""')}"`).join(','));
       downloadFile('daily-tasks.csv', [h.join(','), ...rows].join('\n'), 'text/csv');
     };
@@ -1346,6 +1526,8 @@
 
     // Init
     document.body.classList.toggle('light', settings.theme === 'light');
+    processRecurringTasks();
+    updateDrawerProfile();
     updateSyncBadge();
     renderAll();
   </script>
