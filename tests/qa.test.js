@@ -122,6 +122,18 @@ test('Reliability & Functional: safeJsonParse, normalizeTask, auto-archive, recu
   const spawned = Core.processRecurringList(list, () => 'new_' + (++seq), now);
   assert.equal(spawned.length, 1);
   assert.equal(spawned[0].dueDate, '2026-12-02');
+
+  const ord = [
+    { id: '1', status: 'todo' },
+    { id: '2', status: 'done', completedDate: '2026-12-02' },
+    { id: '3', status: 'todo' }
+  ];
+  const nudgedDown = Core.nudgeTaskInStatus(ord, '1', 1, now);
+  assert.deepEqual(nudgedDown.map(x => x.id), ['3', '2', '1']);
+  const nudgedUp = Core.nudgeTaskInStatus(nudgedDown, '1', -1, now);
+  assert.deepEqual(nudgedUp.map(x => x.id), ['1', '2', '3']);
+  const dragged = Core.reorderTasks(ord, '1', '3', true);
+  assert.deepEqual(dragged.map(x => x.id), ['2', '3', '1']);
 });
 
 test('Packaging: Capacitor config & branded assets exist for Daily Flow Pro', () => {

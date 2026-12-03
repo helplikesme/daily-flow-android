@@ -5,7 +5,7 @@
     sanitizeCsvCell, escapeIcsText, normalizeTask,
     isOverdue, isDueToday, isArchivedDone,
     buildSetupCode, parseSetupCode, processRecurringList, computeTeamStats,
-    parseVoiceCommand
+    parseVoiceCommand, reorderTasks, nudgeTaskInStatus
   } = Core;
 
   const STORAGE_KEY = 'daily_flow_tasks_v1';
@@ -364,6 +364,8 @@
           <div class="card-footer">
             <span>${t.dueDate ? `📅 ${escapeHtml(t.dueDate)}${t.dueTime ? ' ' + escapeHtml(t.dueTime) : ''}` : 'No date'}</span>
             <div class="mini-actions">
+              <button type="button" class="mini-btn" data-act="up" title="Move Up">▲</button>
+              <button type="button" class="mini-btn" data-act="down" title="Move Down">▼</button>
               ${prevCol ? `<button type="button" class="mini-btn" data-act="prev">◀</button>` : ''}
               ${nextCol ? `<button type="button" class="mini-btn" data-act="next">${nextCol === 'done' ? '✓ Done' : '▶ Doing'}</button>` : ''}
               <button type="button" class="mini-btn" data-act="edit">Edit</button>
@@ -373,6 +375,8 @@
       </div>
     `;
 
+    card.querySelector('[data-act="up"]').addEventListener('click', () => nudgeTask(t.id, -1));
+    card.querySelector('[data-act="down"]').addEventListener('click', () => nudgeTask(t.id, 1));
     const prevBtn = card.querySelector('[data-act="prev"]');
     if (prevBtn) prevBtn.addEventListener('click', () => moveTask(t.id, prevCol));
     const nextBtn = card.querySelector('[data-act="next"]');
@@ -381,6 +385,14 @@
 
     attachTouchDragAndSwipe(card, t);
     return card;
+  }
+
+  function nudgeTask(id, direction) {
+    const updated = nudgeTaskInStatus(tasks, id, direction, new Date());
+    if (updated === tasks) return;
+    tasks = updated;
+    saveState();
+    renderAll();
   }
 
   function attachTouchDragAndSwipe(card, task) {
@@ -404,10 +416,20 @@
       if (!dragging || !ghost) return;
       ghost.style.top = (e.clientY - 30) + 'px';
       ghost.style.left = Math.max(8, e.clientX - ghost.offsetWidth / 2) + 'px';
+      let overTab = false;
       document.querySelectorAll('.col-tab').forEach(tab => {
         const r = tab.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         tab.classList.toggle('drop-hover', over);
+        if (over) overTab = true;
+      });
+      document.querySelectorAll('#boardTaskList .task-card').forEach(c => {
+        c.classList.remove('drop-above', 'drop-below');
+        if (overTab || c === card) return;
+        const r = c.getBoundingClientRect();
+        if (e.clientY >= r.top && e.clientY <= r.bottom) {
+          c.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-above' : 'drop-below');
+        }
       });
     });
 
@@ -423,9 +445,27 @@
         if (tab.classList.contains('drop-hover')) targetCol = tab.dataset.col;
         tab.classList.remove('drop-hover');
       });
+      let reorderTargetId = null;
+      let insertAfter = false;
+      document.querySelectorAll('#boardTaskList .task-card').forEach(c => {
+        if (c.classList.contains('drop-above')) {
+          reorderTargetId = c.dataset.id;
+          insertAfter = false;
+        } else if (c.classList.contains('drop-below')) {
+          reorderTargetId = c.dataset.id;
+          insertAfter = true;
+        }
+        c.classList.remove('drop-above', 'drop-below');
+      });
       document.querySelectorAll('.dragging-ghost').forEach(g => g.remove());
       ghost = null;
-      if (targetCol && targetCol !== task.status) moveTask(task.id, targetCol);
+      if (targetCol && targetCol !== task.status) {
+        moveTask(task.id, targetCol);
+      } else if (reorderTargetId && reorderTargetId !== task.id) {
+        tasks = reorderTasks(tasks, task.id, reorderTargetId, insertAfter);
+        saveState();
+        renderAll();
+      }
     };
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);

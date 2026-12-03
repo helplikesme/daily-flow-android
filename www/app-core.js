@@ -269,6 +269,42 @@
     return { action: 'add', title: text };
   }
 
+  function reorderTasks(list, draggedId, targetId, insertAfter = false) {
+    if (!Array.isArray(list) || !draggedId || !targetId || draggedId === targetId) return list;
+    const fromIdx = list.findIndex(t => t && t.id === draggedId);
+    const toIdxInitial = list.findIndex(t => t && t.id === targetId);
+    if (fromIdx === -1 || toIdxInitial === -1) return list;
+
+    const copy = list.slice();
+    const [moved] = copy.splice(fromIdx, 1);
+    let toIdx = copy.findIndex(t => t && t.id === targetId);
+    if (insertAfter) toIdx += 1;
+    copy.splice(toIdx, 0, moved);
+    return copy;
+  }
+
+  function nudgeTaskInStatus(list, taskId, direction, now) {
+    if (!Array.isArray(list) || !taskId || (direction !== -1 && direction !== 1)) return list;
+    const idx = list.findIndex(t => t && t.id === taskId);
+    if (idx === -1) return list;
+    const status = list[idx].status;
+    const sameColIndices = [];
+    list.forEach((t, i) => {
+      if (!t || t.status !== status) return;
+      if (status === 'done' && isArchivedDone(t, now)) return;
+      sameColIndices.push(i);
+    });
+    const pos = sameColIndices.indexOf(idx);
+    const swapPos = pos + direction;
+    if (pos === -1 || swapPos < 0 || swapPos >= sameColIndices.length) return list;
+    const swapIdx = sameColIndices[swapPos];
+    const copy = list.slice();
+    const tmp = copy[idx];
+    copy[idx] = copy[swapIdx];
+    copy[swapIdx] = tmp;
+    return copy;
+  }
+
   return {
     toYMD,
     safeJsonParse,
@@ -284,6 +320,8 @@
     parseSetupCode,
     processRecurringList,
     computeTeamStats,
-    parseVoiceCommand
+    parseVoiceCommand,
+    reorderTasks,
+    nudgeTaskInStatus
   };
 });
