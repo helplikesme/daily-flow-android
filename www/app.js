@@ -103,36 +103,8 @@
     updateDrawerProfile();
   }
 
-  if (tasks.length === 0 && !localStorage.getItem('daily_flow_initialized')) {
-    const today = toYMD(new Date());
-    tasks = [
-      normalizeTask({
-        id: uid(),
-        title: 'Morning Standup & Top 3 Priorities',
-        desc: 'Hold ⋮⋮ to drag me to Doing or Done!',
-        status: 'todo',
-        priority: 'High',
-        dueDate: today,
-        dueTime: '09:30',
-        tag: 'Daily',
-        repeat: 'daily',
-        employee: settings.employeeName || 'Owner'
-      }),
-      normalizeTask({
-        id: uid(),
-        title: 'Setup Employee Name & Google Sync',
-        desc: 'Open ☰ Menu → Employee & Sync Setup',
-        status: 'inprogress',
-        priority: 'Medium',
-        dueDate: today,
-        dueTime: '18:00',
-        tag: 'Setup',
-        repeat: 'none',
-        employee: settings.employeeName || 'Owner'
-      })
-    ];
+  if (!localStorage.getItem('daily_flow_initialized')) {
     localStorage.setItem('daily_flow_initialized', '1');
-    saveState();
   }
 
   function uid() { return 't_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6); }

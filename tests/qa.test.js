@@ -136,6 +136,106 @@ test('Reliability & Functional: safeJsonParse, normalizeTask, auto-archive, recu
   assert.deepEqual(dragged.map(x => x.id), ['2', '3', '1']);
 });
 
+test('Sync & Clean Start: No sample seed tasks and Code.gs prevents deleted task resurrection', () => {
+  const vm = require('node:vm');
+  assert.doesNotMatch(WWW_APP_JS, /Morning Standup & Top 3 Priorities/);
+
+  const desktopPath = 'F:\\Antigravity\\Projects\\daily-dashboard\\index.html';
+  const codeGsPath = 'F:\\Antigravity\\Projects\\daily-dashboard\\google-sync\\Code.gs';
+  if (!fs.existsSync(desktopPath) || !fs.existsSync(codeGsPath)) return;
+
+  const desktopHtml = fs.readFileSync(desktopPath, 'utf8');
+  assert.doesNotMatch(desktopHtml, /Morning Plan & Top 3 Priorities/);
+
+  const codeGs = fs.readFileSync(codeGsPath, 'utf8');
+  // Mock Google Apps Script environment in vm to test Code.gs doPost end-to-end
+  const sheetsData = {
+    Tasks: [
+      ['ID', 'Title', 'Description', 'Status', 'Priority', 'DueDate', 'DueTime', 'Tag', 'UpdatedAt', 'GCalEventId', 'Employee', 'AssignedTo', 'CompletedAt', 'CompletionNote', 'Repeat'],
+      ['t1', 'Task One', '', 'todo', 'High', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Manager', '', '', '', 'none'],
+      ['t2', 'Task Two', '', 'todo', 'Medium', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Rahul', 'Rahul', '', '', 'none']
+    ]
+  };
+  function makeSheet(name) {
+    return {
+      getLastRow: () => sheetsData[name].length,
+      getLastColumn: () => (sheetsData[name][0] || []).length,
+      getRange: (r, c, nr, nc) => ({
+        getValues: () => sheetsData[name].slice(r - 1, r - 1 + nr).map(row => row.slice(c - 1, c - 1 + nc)),
+        setValues: vals => {
+          for (let i = 0; i < vals.length; i++) sheetsData[name][r - 1 + i] = vals[i];
+          return { setFontWeight: () => {} };
+        },
+        setFontWeight: () => {},
+        clearContent: () => { sheetsData[name] = sheetsData[name].slice(0, r - 1); }
+      }),
+      appendRow: row => sheetsData[name].push(row),
+      clearContents: () => { sheetsData[name] = []; },
+      setFrozenRows: () => {}
+    };
+  }
+  const sandbox = {
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ({
+        getSheetByName: n => (sheetsData[n] ? makeSheet(n) : null),
+        insertSheet: n => { sheetsData[n] = []; return makeSheet(n); }
+      }),
+      getUi: () => ({ createMenu: () => ({ addItem: () => ({ addItem: () => ({ addToUi: () => {} }) }) }) })
+    },
+    CalendarApp: {
+      getDefaultCalendar: () => ({ getEventById: () => null, createAllDayEvent: () => ({ getId: () => 'ev1', setColor: () => {} }), createEvent: () => ({ getId: () => 'ev1', setColor: () => {} }) }),
+      EventColor: { GREEN: 1, RED: 2, YELLOW: 3, BLUE: 4 }
+    },
+    Utilities: { formatDate: () => '2026-12-05' },
+    Session: { getScriptTimeZone: () => 'UTC' },
+    ContentService: {
+      MimeType: { JSON: 'json' },
+      createTextOutput: s => ({ setMimeType: () => s })
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(codeGs, sandbox);
+
+  // 1) Manager deletes t1 -> t1 removed from Tasks and recorded in Deleted Tombstones
+  const res1 = JSON.parse(sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'my-daily-secret-123',
+        employee: 'Manager',
+        role: 'manager',
+        managerPin: 'admin-1234',
+        tasks: [],
+        deletedIds: ['t1']
+      })
+    }
+  }));
+  assert.equal(res1.ok, true);
+  assert.deepEqual(res1.tasks.map(t => t.id), ['t2']);
+
+  // 2) Employee still has stale t1 (even with pending!) and t2 (synced, deleted from sheet directly later), plus new t3 (pending)
+  // First simulate t2 also deleted directly from Sheet by Manager:
+  sheetsData.Tasks = sheetsData.Tasks.filter(r => r[0] !== 't2');
+
+  const res2 = JSON.parse(sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'my-daily-secret-123',
+        employee: 'Rahul',
+        role: 'employee',
+        tasks: [
+          { id: 't1', title: 'Task One', status: 'todo', updatedAt: '2026-12-01T10:00:00.000Z', syncStatus: 'pending' },
+          { id: 't2', title: 'Task Two', status: 'todo', updatedAt: '2026-12-01T10:00:00.000Z', syncStatus: 'synced' },
+          { id: 't3', title: 'New Offline Task', status: 'todo', updatedAt: '2026-12-05T00:10:00.000Z', syncStatus: 'pending' }
+        ],
+        deletedIds: []
+      })
+    }
+  }));
+  assert.equal(res2.ok, true);
+  // t1 (tombstoned) & t2 (deleted from Sheet) MUST NOT resurrect; only new t3 is in Sheet & returned!
+  assert.deepEqual(res2.tasks.map(t => t.id), ['t3']);
+});
+
 test('Packaging: Capacitor config & branded assets exist for Daily Flow Pro', () => {
   assert.equal(CAP_CONFIG.appName, 'Daily Flow Pro');
   assert.equal(CAP_CONFIG.appId, 'com.dailyflow.app');
