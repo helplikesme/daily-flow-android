@@ -34,12 +34,12 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK & Release AAB
+      - name: Build Debug APK, Release APK & Release AAB
         run: |
           cd android
-          ./gradlew assembleDebug bundleRelease
+          ./gradlew assembleDebug assembleRelease bundleRelease
 
-      - name: Sign Release AAB (when Play Store Keystore secrets are configured)
+      - name: Sign Release AAB & Release APK (when Keystore secrets are configured)
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
@@ -51,9 +51,21 @@ jobs:
             jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
               -keystore release.keystore -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
               android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
-            rm -f release.keystore
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -f -p 4 \
+              android/app/build/outputs/apk/release/app-release-unsigned.apk \
+              android/app/build/outputs/apk/release/app-release-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks release.keystore \
+              --ks-pass "env:KEYSTORE_PASS" \
+              --key-pass "env:KEY_PASS" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --out android/app/build/outputs/apk/release/app-release-signed.apk \
+              android/app/build/outputs/apk/release/app-release-aligned.apk
+            rm -f release.keystore android/app/build/outputs/apk/release/app-release-aligned.apk
+            echo "Signed AAB and Signed Release APK generated successfully."
           else
-            echo "No Play Store keystore configured; skipping AAB signing."
+            echo "WARNING: SIGNING_KEYSTORE_BASE64 secret is empty; skipping AAB/APK signing."
           fi
 
       - name: Upload Debug APK Artifact
@@ -61,6 +73,13 @@ jobs:
         with:
           name: daily-flow-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Signed Release APK Artifact (Direct Install)
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-flow-release-apk
+          path: android/app/build/outputs/apk/release/app-release-signed.apk
+          if-no-files-found: ignore
 
       - name: Upload Release AAB Artifact (Play Store)
         uses: actions/upload-artifact@v4
