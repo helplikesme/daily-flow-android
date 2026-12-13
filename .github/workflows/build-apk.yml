@@ -41,8 +41,8 @@ jobs:
 
       - name: Sign Release AAB & Release APK (when Keystore secrets are configured)
         env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD || secrets.KEYSTORE_PASS }}
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEY_BASE64 || secrets.SIGNING_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEY_STORE_PASSWORD || secrets.KEYSTORE_PASSWORD || secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASSWORD || secrets.KEY_PASS }}
         run: |
@@ -54,7 +54,7 @@ jobs:
             echo "ERROR: One of KEYSTORE_PASSWORD/KEYSTORE_PASS, KEY_ALIAS, or KEY_PASSWORD/KEY_PASS is missing."
             exit 1
           fi
-          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > release.keystore
           jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore release.keystore -storepass "$KEYSTORE_PASS" -keypass "$KEY_PASS" \
             android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
