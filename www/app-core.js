@@ -88,7 +88,8 @@
       repeatSpawnedDate: String(src.repeatSpawnedDate || '').slice(0, 10),
       updatedAt: String(src.updatedAt || new Date().toISOString()),
       syncStatus: src.syncStatus === 'synced' ? 'synced' : 'pending',
-      gcalEventId: String(src.gcalEventId || '')
+      gcalEventId: String(src.gcalEventId || ''),
+      sortOrder: Number.isFinite(Number(src.sortOrder)) ? Number(src.sortOrder) : 0
     };
   }
 
@@ -269,6 +270,17 @@
     return { action: 'add', title: text };
   }
 
+  function applyOrderStamp(list, changedIds) {
+    const nowIso = new Date().toISOString();
+    return list.map((t, i) => {
+      const nextOrder = (i + 1) * 100;
+      if (t.sortOrder !== nextOrder || (changedIds && changedIds.has(t.id))) {
+        return { ...t, sortOrder: nextOrder, updatedAt: nowIso, syncStatus: 'pending' };
+      }
+      return t;
+    });
+  }
+
   function reorderTasks(list, draggedId, targetId, insertAfter = false) {
     if (!Array.isArray(list) || !draggedId || !targetId || draggedId === targetId) return list;
     const fromIdx = list.findIndex(t => t && t.id === draggedId);
@@ -280,7 +292,7 @@
     let toIdx = copy.findIndex(t => t && t.id === targetId);
     if (insertAfter) toIdx += 1;
     copy.splice(toIdx, 0, moved);
-    return copy;
+    return applyOrderStamp(copy, new Set([draggedId]));
   }
 
   function nudgeTaskInStatus(list, taskId, direction, now) {
@@ -302,7 +314,7 @@
     const tmp = copy[idx];
     copy[idx] = copy[swapIdx];
     copy[swapIdx] = tmp;
-    return copy;
+    return applyOrderStamp(copy, new Set([copy[idx].id, copy[swapIdx].id]));
   }
 
   return {

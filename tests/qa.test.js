@@ -130,10 +130,16 @@ test('Reliability & Functional: safeJsonParse, normalizeTask, auto-archive, recu
   ];
   const nudgedDown = Core.nudgeTaskInStatus(ord, '1', 1, now);
   assert.deepEqual(nudgedDown.map(x => x.id), ['3', '2', '1']);
+  assert.equal(nudgedDown[0].sortOrder, 100);
+  assert.equal(nudgedDown[2].sortOrder, 300);
+  assert.equal(nudgedDown[0].syncStatus, 'pending');
+  assert.equal(nudgedDown[2].syncStatus, 'pending');
   const nudgedUp = Core.nudgeTaskInStatus(nudgedDown, '1', -1, now);
   assert.deepEqual(nudgedUp.map(x => x.id), ['1', '2', '3']);
   const dragged = Core.reorderTasks(ord, '1', '3', true);
   assert.deepEqual(dragged.map(x => x.id), ['2', '3', '1']);
+  assert.equal(dragged[2].sortOrder, 300);
+  assert.equal(dragged[2].syncStatus, 'pending');
 });
 
 test('Sync & Clean Start: No sample seed tasks and Code.gs prevents deleted task resurrection', () => {
@@ -151,9 +157,9 @@ test('Sync & Clean Start: No sample seed tasks and Code.gs prevents deleted task
   // Mock Google Apps Script environment in vm to test Code.gs doPost end-to-end
   const sheetsData = {
     Tasks: [
-      ['ID', 'Title', 'Description', 'Status', 'Priority', 'DueDate', 'DueTime', 'Tag', 'UpdatedAt', 'GCalEventId', 'Employee', 'AssignedTo', 'CompletedAt', 'CompletionNote', 'Repeat'],
-      ['t1', 'Task One', '', 'todo', 'High', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Manager', '', '', '', 'none'],
-      ['t2', 'Task Two', '', 'todo', 'Medium', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Rahul', 'Rahul', '', '', 'none']
+      ['ID', 'Title', 'Description', 'Status', 'Priority', 'DueDate', 'DueTime', 'Tag', 'UpdatedAt', 'GCalEventId', 'Employee', 'AssignedTo', 'CompletedAt', 'CompletionNote', 'Repeat', 'SortOrder'],
+      ['t1', 'Task One', '', 'todo', 'High', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Manager', '', '', '', 'none', 100],
+      ['t2', 'Task Two', '', 'todo', 'Medium', '', '', '', '2026-12-01T10:00:00.000Z', '', 'Rahul', 'Rahul', '', '', 'none', 200]
     ]
   };
   function makeSheet(name) {
@@ -234,6 +240,25 @@ test('Sync & Clean Start: No sample seed tasks and Code.gs prevents deleted task
   assert.equal(res2.ok, true);
   // t1 (tombstoned) & t2 (deleted from Sheet) MUST NOT resurrect; only new t3 is in Sheet & returned!
   assert.deepEqual(res2.tasks.map(t => t.id), ['t3']);
+
+  // 3) SortOrder persistence: t3 & t4 with explicit sortOrder must come back sorted by sortOrder
+  const res3 = JSON.parse(sandbox.doPost({
+    postData: {
+      contents: JSON.stringify({
+        token: 'my-daily-secret-123',
+        employee: 'Rahul',
+        role: 'employee',
+        tasks: [
+          { id: 't3', title: 'New Offline Task', status: 'todo', updatedAt: '2026-12-05T00:15:00.000Z', sortOrder: 200, syncStatus: 'pending' },
+          { id: 't4', title: 'Top Priority Task', status: 'todo', updatedAt: '2026-12-05T00:15:00.000Z', sortOrder: 100, syncStatus: 'pending' }
+        ],
+        deletedIds: []
+      })
+    }
+  }));
+  assert.equal(res3.ok, true);
+  assert.deepEqual(res3.tasks.map(t => t.id), ['t4', 't3']);
+  assert.deepEqual(res3.tasks.map(t => t.sortOrder), [100, 200]);
 });
 
 test('Packaging: Capacitor config & branded assets exist for Daily Flow Pro', () => {

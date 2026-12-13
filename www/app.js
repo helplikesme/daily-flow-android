@@ -16,7 +16,7 @@
     syncUrl: '',
     syncToken: '',
     managerPin: '',
-    autoSync: false,
+    autoSync: true,
     theme: 'dark',
     employeeName: '',
     role: 'manager',
@@ -365,6 +365,7 @@
     tasks = updated;
     saveState();
     renderAll();
+    maybeAutoSync();
   }
 
   function attachTouchDragAndSwipe(card, task) {
@@ -437,6 +438,7 @@
         tasks = reorderTasks(tasks, task.id, reorderTargetId, insertAfter);
         saveState();
         renderAll();
+        maybeAutoSync();
       }
     };
     handle.addEventListener('pointerup', endDrag);
@@ -712,7 +714,8 @@
       }
       toast('Task updated');
     } else {
-      savedTask = normalizeTask({ id: uid(), gcalEventId: '', employee: settings.employeeName || 'Owner', ...data });
+      const minOrder = tasks.reduce((m, x) => Math.min(m, Number(x.sortOrder) || 0), 0);
+      savedTask = normalizeTask({ id: uid(), gcalEventId: '', employee: settings.employeeName || 'Owner', sortOrder: minOrder - 100, ...data });
       tasks.unshift(savedTask);
       toast('Task added');
     }
@@ -1062,21 +1065,41 @@
     else if (pending > 0) { dot.className = 'dot pending'; txt.textContent = `Sync (${pending})`; }
     else { dot.className = 'dot'; txt.textContent = 'Synced'; }
   }
-  function maybeAutoSync() { if (settings.autoSync && navigator.onLine && settings.syncUrl) syncWithGoogle(true); }
+  let autoSyncTimer = null;
+  let isSyncing = false;
+  let syncQueued = false;
+
+  function maybeAutoSync() {
+    if (!settings.autoSync || !navigator.onLine || !settings.syncUrl) return;
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = setTimeout(() => syncWithGoogle(true), 1500);
+  }
 
   async function syncWithGoogle(silent) {
     if (!settings.syncUrl) {
-      if (!silent) document.getElementById('drawerSyncSetup').click();
-      toast('Add Apps Script URL in Sync Setup');
+      if (!silent) {
+        document.getElementById('drawerSyncSetup').click();
+        toast('Add Apps Script URL in Sync Setup');
+      }
       return;
     }
     if (!isValidSyncUrl(settings.syncUrl)) {
-      toast('❌ Blocked untrusted or non-HTTPS Sync URL');
+      if (!silent) toast('❌ Blocked untrusted or non-HTTPS Sync URL');
       return;
     }
-    if (!navigator.onLine) { toast('Offline — changes saved locally'); return; }
+    if (!navigator.onLine) {
+      if (!silent) toast('Offline — changes saved locally');
+      return;
+    }
+    if (isSyncing) {
+      syncQueued = true;
+      return;
+    }
+
+    isSyncing = true;
+    syncQueued = false;
     document.getElementById('syncText').textContent = 'Syncing...';
-    toast('Syncing...');
+    if (!silent) toast('Syncing...');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
     try {
@@ -1097,7 +1120,9 @@
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Sync failed');
       if (Array.isArray(data.tasks)) {
-        tasks = data.tasks.map(t => normalizeTask({ ...t, syncStatus: 'synced' }));
+        tasks = data.tasks
+          .map(t => normalizeTask({ ...t, syncStatus: 'synced' }))
+          .sort((a, b) => (a.sortOrder || 999999) - (b.sortOrder || 999999));
         tasks.forEach(t => { if (t.status !== 'done') scheduleTaskNotification(t); });
       } else {
         tasks = tasks.map(t => ({ ...t, syncStatus: 'synced' }));
@@ -1106,13 +1131,36 @@
       saveState();
       processRecurringTasks();
       renderAll();
-      toast(data.calendarNotice ? '✅ ' + data.calendarNotice : '✅ Synced with Sheets & Calendar!');
+      if (!silent || data.calendarNotice) {
+        toast(data.calendarNotice ? '✅ ' + data.calendarNotice : '✅ Synced with Sheets & Calendar!');
+      }
     } catch (err) {
       clearTimeout(timer);
       updateSyncBadge();
-      toast('❌ Sync: ' + (err.name === 'AbortError' ? 'Timeout (25s) — check internet or Apps Script' : err.message));
+      if (!silent) {
+        toast('❌ Sync: ' + (err.name === 'AbortError' ? 'Timeout (25s) — check internet or Apps Script' : err.message));
+      }
+    } finally {
+      isSyncing = false;
+      if (syncQueued) {
+        syncQueued = false;
+        syncWithGoogle(true);
+      }
     }
   }
+
+  window.addEventListener('online', () => { updateSyncBadge(); maybeAutoSync(); });
+  window.addEventListener('offline', updateSyncBadge);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && settings.autoSync && navigator.onLine && settings.syncUrl) {
+      syncWithGoogle(true);
+    }
+  });
+  setInterval(() => {
+    if (!document.hidden && settings.autoSync && navigator.onLine && settings.syncUrl) {
+      syncWithGoogle(true);
+    }
+  }, 25000);
 
   function downloadFile(name, content, mime) {
     const a = document.createElement('a');
